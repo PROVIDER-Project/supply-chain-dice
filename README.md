@@ -19,7 +19,9 @@ simple propagation model. They are not forecasts and must not be cited.
   main supplier holding at least 25 % of it.
 - Each scenario removes half of the exports of that good from its main supplier.
 - The graph shows all countries and industries at once, zoomable, without
-  automatic camera moves. The disruption unfolds in three tiers.
+  automatic camera moves. A world map with light blue oceans lies behind it. The
+  map is warped to follow the country discs, because the discs are pushed apart
+  where economies are close together (Europe), so it is not a true projection. The disruption unfolds in three tiers.
 - Exploration aids: an estimate of the hardest-hit country before the result
   is shown, levels by cascade depth, a record of the cases already seen and a
   set of tasks. Progress is stored in the browser only (`localStorage`, key
@@ -29,7 +31,7 @@ simple propagation model. They are not forecasts and must not be cited.
 
 ## Run
 
-The page is static: `index.html`, `data.js`, `vendor/d3/` and the logo.
+The page is static: `index.html`, `data.js`, `world.js`, `vendor/d3/` and the logo.
 
 ```bash
 python3 -m http.server 8890
@@ -83,6 +85,7 @@ definition. Results for small economies and re-export hubs can look odd.
 
 ```
 index.html             the whole app (Canvas 2D, d3-zoom, d3-force), no build step
+world.js               country outlines for the background map (Natural Earth)
 vendor/d3/             d3 7 (ISC), bundled locally
 tools/export_data.py   builds data.js from the GLM
 tools/glm_names.py     country and sector labels, groups and colours

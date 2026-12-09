@@ -8,6 +8,7 @@ Consortium. This file lists everything that is not covered by it.
 | File | Origin | Licence | Note |
 |---|---|---|---|
 | `vendor/d3/d3.min.js` | [d3](https://d3js.org) 7, Mike Bostock | ISC, see `vendor/d3/LICENSE` | unmodified |
+| `world.js` | [Natural Earth](https://www.naturalearthdata.com), Admin-0 Countries 1:110m, without Antarctica, coordinates rounded to 0.1° | public domain | attribution not required, but appreciated by the authors |
 | `provider-logo.png` | joint project PROVIDER | **not MIT**, mark of the consortium | use only with the consortium's consent; remove or replace when forking |
 | `tools/hs_namen_de.json`, `tools/hs_namen_en.json` | own short names for HS 2007 six-digit codes | MIT (this repository) | wording is ours, the codes follow the Harmonized System (WCO) |
 

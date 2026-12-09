@@ -199,6 +199,7 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
 <footer id="foot"><span class="src"></span> · <span class="fund"></span> · <a id="f-imp" href="https://projekt-provider.de/impressum/"></a> · <a id="f-ds" href="https://projekt-provider.de/datenschutzerklaerung-2/"></a></footer>
 
 <script src="vendor/d3/d3.min.js"></script>
+<script src="world.js"></script>
 <script src="data.js"></script>
 <script>if(!window.WUERFEL)document.body.insertAdjacentHTML("afterbegin",'<p role="alert" style="margin:0;padding:12px 16px;background:#fff3cd;color:#3d2c00;font:15px system-ui,sans-serif">data.js fehlt / is missing. Erzeugen mit dem Exportskript, siehe README. Build it with the export script, see README.</p>');</script>
 <script>
@@ -233,6 +234,31 @@ const sim = d3.forceSimulation(simNodes)
   .force("collide", d3.forceCollide(d => d.c.r + 5).iterations(4)).stop();
 for (let i=0;i<500;i++) sim.tick();
 simNodes.forEach(n => { n.c.px = n.x; n.c.py = n.y; });
+
+// Weltkarte als Hintergrund. Die Scheiben liegen nicht exakt auf ihrer geografischen Lage (Europa ist
+// auseinandergezogen), deshalb wird die Karte mit derselben Verschiebung mitgezogen: jeder Kartenpunkt
+// erhält das abstandsgewichtete Mittel der Verschiebungen der umliegenden Länder.
+const MAP = (() => {
+  if (!window.WORLD) return null;
+  const A = C.filter(c => c.iso !== "ROW").map(c => [c.lon*KX, -c.lat*KY, c.px - c.lon*KX, c.py + c.lat*KY]);
+  const S2 = 18*18, W0 = 1/Math.pow(170*170, 2);
+  const warp = (x, y) => { let sw = W0, sx = 0, sy = 0;
+    for (const a of A){ const d = (x-a[0])*(x-a[0]) + (y-a[1])*(y-a[1]) + S2, w = 1/(d*d); sw += w; sx += w*a[2]; sy += w*a[3]; }
+    return [x + sx/sw, y + sy/sw]; };
+  const path = new Path2D();
+  for (const r of window.WORLD){
+    let px = r[0]*KX/10, py = -r[1]*KY/10;
+    for (let i=0;i<r.length;i+=2){
+      const x = r[i]*KX/10, y = -r[i+1]*KY/10;
+      if (i === 0){ const q = warp(x,y); path.moveTo(q[0],q[1]); }
+      else { const n = Math.min(12, Math.ceil(Math.hypot(x-px,y-py)/12));   // lange Kanten unterteilen, damit sie mitgebogen werden
+        for (let j=1;j<=n;j++){ const q = warp(px+(x-px)*j/n, py+(y-py)*j/n); path.lineTo(q[0],q[1]); } }
+      px = x; py = y;
+    }
+    path.closePath();
+  }
+  return path;
+})();
 
 const perC = S.length, GA = Math.PI*(3-Math.sqrt(5));
 const nx = new Float32Array(N), ny = new Float32Array(N), nr = new Float32Array(N);
@@ -304,7 +330,9 @@ function draw(){
   const k = tf.k;
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
+  if (MAP){ ctx.fillStyle = "#dceef7"; ctx.fillRect(0,0,W,H); }   // Ozeane
   ctx.translate(tf.x, tf.y); ctx.scale(k,k);
+  if (MAP){ ctx.fillStyle = "#fcfdfd"; ctx.fill(MAP, "evenodd"); ctx.lineWidth = 0.7/k; ctx.strokeStyle = "#b3c9d3"; ctx.lineJoin = "round"; ctx.stroke(MAP); }
   const active = !!cur, srcC = cur ? D.nc[cur.src] : -1;
 
   // Hintergrundnetz zwischen Ländern
