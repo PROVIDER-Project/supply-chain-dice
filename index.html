@@ -111,8 +111,6 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
 .btn.sel{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.pri:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed}
-#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;
-  padding:8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(23,45,56,.2);display:none;z-index:4;max-width:90%;text-align:center}
 [hidden]{display:none !important}
 #foot{border-top:1px solid var(--line);padding:6px 16px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.45;background:#fff}
 #foot a{color:inherit}
@@ -141,6 +139,15 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
 .rr .v{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:0}
 .rr.top .nm{font-weight:700} .rr.top .m i{background:#a3350f}
 .note2{margin:8px 0 0;font-size:13.5px} .note2 b{color:var(--blue)}
+.rr.ok .nm em{color:#1a7f4b;font-weight:650} .rr.bad .nm em{color:#b3261e;font-weight:650}
+.vd{font-size:12.5px;font-weight:650;border-radius:999px;padding:2px 10px;background:#fff;border:1px solid}
+.vd.ok{color:#1a7f4b;border-color:#1a7f4b} .vd.bad{color:#b3261e;border-color:#b3261e}
+.msg{margin:6px auto 0;font-size:13px;background:var(--ink);color:#fff;border-radius:999px;padding:4px 14px;display:table;max-width:100%}
+.inf{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:help;display:inline-flex;align-items:center;gap:4px}
+.inf .i{font-size:10px;font-weight:700;font-style:normal;width:14px;height:14px;line-height:13px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);text-align:center;flex:none;background:#fff}
+.inf:hover .i,.inf[aria-expanded="true"] .i{border-color:var(--blue);color:var(--blue)}
+.inf:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.infobox{margin:6px auto 0;max-width:620px;font-size:12.5px;line-height:1.45;color:var(--ink);background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:6px;padding:6px 10px;text-align:left}
 #streak{font-size:12px;font-weight:650;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:1px 10px;background:#fff}
 #streak.s3{background:var(--blue);color:#fff} #streak.s5{background:#a3350f;border-color:#a3350f;color:#fff}
 .gline{font-size:13px;color:var(--muted)} .gline b{color:var(--ink);font-family:var(--mono)}
@@ -199,7 +206,6 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
       <button class="btn" id="zfit">Ganzer Graph</button>
     </div>
     <div id="tip"></div>
-    <div id="toast" role="status" aria-live="polite"></div>
     <div id="hint2">Zwei Finger: zoomen und verschieben</div>
     <div id="legend">Produktionsverlust je Branche
       <div class="bar"></div><div class="sc"><span>0,01 %</span><span>0,3 %</span><span>10 %</span></div>
@@ -496,8 +502,9 @@ function lossAt(sc, ci, tt){
 }
 function barsHtml(sc, tip, tt, done){
   const max = Math.max(1, ...tip.opts.map(i => sc.ct[i]));
-  return '<div class="race">'+tip.opts.map(i => '<div class="rr'+(done && i === sc.top ? ' top' : '')+'" data-c="'+i+'">'+
-    '<span class="nm">'+C[i].flag+' '+esc(C[i].name)+(i === tip.c ? ' <em>'+t('deine Einschätzung','your estimate')+'</em>' : '')+'</span>'+
+  const ok = tip.c === sc.top;
+  return '<div class="race">'+tip.opts.map(i => '<div class="rr'+(done && i === sc.top ? ' top' : '')+(done && i === tip.c ? (ok ? ' ok' : ' bad') : '')+'" data-c="'+i+'">'+
+    '<span class="nm">'+C[i].flag+' '+esc(C[i].name)+(i === tip.c ? ' <em>'+(done ? (ok ? '✓ ' : '✗ ')+t('dein Tipp','your pick') : t('deine Einschätzung','your estimate'))+'</em>' : '')+'</span>'+
     '<span class="m"><i style="width:'+(100*lossAt(sc, i, tt)/max).toFixed(1)+'%"></i></span>'+
     '<span class="v">'+(done ? usd(sc.ct[i]) : '')+'</span></div>').join("")+'</div>';
 }
@@ -513,6 +520,7 @@ function reveal(sc, tip){
   const bar = document.getElementById("bet");
   bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<p class="q" id="rstage"></p>'+barsHtml(sc, tip, 0, false)+
     '<div class="go"><button class="btn" id="skipr">'+t('Überspringen','Skip')+'</button></div></div>';
+  holdHeight();
   const max = Math.max(1, ...tip.opts.map(i => sc.ct[i])), rows = [...bar.querySelectorAll(".rr")], lab = document.getElementById("rstage");
   let shown = -1;
   const end = () => { if (!revealing || cur !== sc) return; stop(); finish(sc, tip, false); };
@@ -526,13 +534,13 @@ function reveal(sc, tip){
 function finish(sc, tip, animate){
   betOpen = false; revealing = false;
   cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n]));
+  msgs = [];
   const g = register(sc, tip);
+  const big = !!g.res && g.res.okC && (st.streak === 3 || (st.streak >= 5 && st.streak % 5 === 0));
+  if (big) toast(st.streak+t(" richtige Einschätzungen in Folge"," correct estimates in a row"));
   renderOut(sc, g, tip);
-  if (g.res){
-    const big = g.res.okC && (st.streak === 3 || (st.streak >= 5 && st.streak % 5 === 0));
-    if (big){ celebrate(st.streak >= 5 ? 3 : 2); toast(st.streak+t(" richtige Einschätzungen in Folge"," correct estimates in a row")); }
-    else if (g.res.okC && g.res.okK) celebrate(1);
-  }
+  if (big) celebrate(st.streak >= 5 ? 3 : 2);
+  else if (g.res && g.res.okC && g.res.okK) celebrate(1);
   const c = C[D.nc[sc.src]], de = C.findIndex(k => k.iso === "DEU");
   document.getElementById("dicehint").textContent = t("Wurf "+rollNo+" · nochmal würfeln für den nächsten Fall","Roll "+rollNo+" · roll again for the next case");
   const byC = C.map((k,i) => ({i, v:sc.ct[i], p:100*sc.ct[i]/Math.max(k.x,1)})).filter(o => o.v > 0).sort((a,b) => b.v-a.v).slice(0,5);
@@ -620,11 +628,9 @@ const seenSc = () => st.seen.map(h => byHs.get(h));
 const doneIds = () => { const a = seenSc(); return MISSIONS.filter(m => m.f(a) >= m.n).map(m => m.id); };
 const points = () => seenSc().reduce((p, s) => p + TIERS[s.tier].p, 0) + 5*doneIds().length + st.bet;
 
-let toastTimer = null;
-function toast(msg){
-  const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = "none"; }, 4200);
-}
+// Meldungen einer Runde (Aufgabe gelöst, Stufe gefunden, Serie): als Zeilen im Ergebnis, nicht über der Karte
+let msgs = [];
+function toast(msg){ msgs.push(msg); }
 
 function register(sc, tip){
   const before = new Set(doneIds()), isNew = !st.seen.includes(sc.hs);
@@ -684,6 +690,35 @@ function caseHtml(sc){
     '<div class="from">'+t('fällt aus in ','shortfall in ')+'<b>'+esc(c.name)+'</b><span> · '+nf0.format(sc.share)+PC+t(' des Welthandels',' of world trade')+'</span></div></div></div>';
 }
 
+// Erklärungen zu Begriffen: Schaltfläche mit Hinweis beim Überfahren (title) und beim Antippen (Zeile im Kasten)
+const qp = v => nf0.format(v*100)+PC;
+const INFO = {
+  tier: () => t('Einstufung nach dem Anteil des Verlusts, der erst ab Stufe 2 entsteht: „'+TIERS[1].n+'“ unter '+qp(QD[0])+', „'+TIERS[2].n+'“ ab '+qp(QD[0])+', „'+TIERS[3].n+'“ ab '+qp(QD[1])+', „'+TIERS[4].n+'“ ab '+qp(QD[2])+'.',
+    'Level by the share of the loss that arises only from tier 2 onwards: "'+TIERS[1].n+'" below '+qp(QD[0])+', "'+TIERS[2].n+'" from '+qp(QD[0])+', "'+TIERS[3].n+'" from '+qp(QD[1])+', "'+TIERS[4].n+'" from '+qp(QD[2])+'.'),
+  stage: () => t('Stufe 1 sind die direkten Abnehmer des Guts. Stufe 2 sind deren Kunden, Stufe 3 die Kunden dieser Kunden. Danach folgt das Gesamtbild über alle weiteren Stufen.',
+    'Tier 1 are the direct buyers of the good. Tier 2 are their customers, tier 3 the customers of those customers. After that comes the full picture across all further tiers.'),
+  chain: () => t('Als Kettenreaktion zählt ein Gut, wenn mindestens '+qp(QD[1])+' des Verlusts erst ab Stufe 2 entstehen, also bei den Kunden der direkten Abnehmer und danach.',
+    'A good counts as a chain reaction if at least '+qp(QD[1])+' of the loss arises only from tier 2 onwards, that is at the customers of the direct buyers and beyond.'),
+  pts: () => t('Punkte: 2 für das richtige Land, 1 für die richtige Einschätzung der Kettenreaktion. Dazu je erstmals untersuchtem Gut 1 bis 8 nach Einstufung und 5 je gelöster Aufgabe.',
+    'Points: 2 for the right country, 1 for judging the chain reaction correctly. In addition 1 to 8 per good examined for the first time, depending on its level, and 5 per completed task.'),
+};
+const inf = (key, html) => '<button type="button" class="inf" data-info="'+key+'" title="'+esc(INFO[key]())+'" aria-expanded="false">'+html+'<span class="i" aria-hidden="true">i</span></button>';
+document.getElementById("bet").addEventListener("click", e => {
+  const b = e.target.closest(".inf"); if (!b) return;
+  const bar = document.getElementById("bet"), box = bar.querySelector(".infobox"), open = box && box.dataset.key === b.dataset.info;
+  bar.querySelectorAll(".inf").forEach(x => x.setAttribute("aria-expanded", "false"));
+  if (box) box.remove();
+  if (open) return;
+  const n = document.createElement("p"); n.className = "infobox"; n.dataset.key = b.dataset.info; n.setAttribute("role", "note"); n.textContent = INFO[b.dataset.info]();
+  (b.closest(".out") || b.closest(".q") || b).after(n); b.setAttribute("aria-expanded", "true");
+});
+// Der Bereich unter dem Würfel schrumpft nicht mehr, sobald er einmal eine Höhe erreicht hat: die Karte springt nicht
+let heldW = 0;
+function holdHeight(){
+  const bar = document.getElementById("bet");
+  if (innerWidth !== heldW){ heldW = innerWidth; bar.style.minHeight = ""; }
+  bar.style.minHeight = Math.max(parseFloat(bar.style.minHeight) || 0, bar.offsetHeight)+"px";
+}
 // Ein Satz zu dem, was an diesem Fall auffällt, aus den Daten des Szenarios (der erste zutreffende)
 function notable(sc){
   const cs = (sc.cs || []).filter(r => r[0] !== ROWI), nm = i => C[i].flag+' '+esc(C[i].name);
@@ -703,15 +738,22 @@ function notable(sc){
 function renderOut(sc, g, tip){   // Ergebniszeile unter dem Würfel
   const note = notable(sc);
   const tier = TIERS[sc.tier], bar = document.getElementById("bet");
+  const vd = (ok, de, en) => '<span class="vd '+(ok ? 'ok' : 'bad')+'">'+(ok ? '✓ ' : '✗ ')+t(de, en)+'</span>';
   bar.hidden = false;
-  bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<div class="out"><span class="chip" style="background:'+tier.c+'">'+tier.n+'</span>'+
-    '<span>'+nf0.format(sc.depth*100)+PC+t(' des Verlusts entstehen erst ab Stufe 2.',' of the loss arises only from tier 2 onwards.')+'</span>'+
+  bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<div class="out">'+inf('tier', '<span class="chip" style="background:'+tier.c+'">'+tier.n+'</span>')+
+    '<span>'+nf0.format(sc.depth*100)+PC+t(' des Verlusts entstehen erst ab ',' of the loss arises only from ')+inf('stage', t('Stufe 2','tier 2'))+t('.',' onwards.')+'</span>'+
     (g.isNew ? '<span class="chip new">'+t('erstmals untersucht, +','examined for the first time, +')+tier.p+'</span>' : '')+'</div>'+
-    (g.res ? '<div class="out" style="margin-top:6px"><span>'+(g.res.okC ? t('Land richtig eingeschätzt','Country estimated correctly') : t('Land falsch eingeschätzt, am stärksten betroffen: ','Wrong country, hardest hit: ')+C[sc.top].flag+' '+esc(C[sc.top].name))+'. '+
-      (g.res.okK ? t('Kettenreaktion richtig eingeschätzt','Chain reaction judged correctly') : t('Kettenreaktion falsch eingeschätzt','Chain reaction judged wrongly'))+'. <b>+'+g.res.pts+t(' Punkte',' points')+'</b>'+
-      (g.res.lost >= 2 ? ' · '+t('Serie von ','Streak of ')+g.res.lost+t(' beendet',' ended') : '')+'</span></div>' : '')+
+    (g.res ? '<div class="out" style="margin-top:6px">'+
+      vd(g.res.okC, g.res.okC ? 'Land richtig' : 'Land falsch', g.res.okC ? 'Country correct' : 'Country wrong')+
+      vd(g.res.okK, g.res.okK ? 'Kettenreaktion richtig' : 'Kettenreaktion falsch', g.res.okK ? 'Chain reaction correct' : 'Chain reaction wrong')+
+      inf('pts', '<b>+'+g.res.pts+(g.res.pts === 1 ? t(' Punkt',' point') : t(' Punkte',' points'))+'</b>')+
+      (g.res.lost >= 2 ? '<span>'+t('Serie von ','Streak of ')+g.res.lost+t(' beendet',' ended')+'</span>' : '')+'</div>' : '')+
     (g.res && tip && tip.opts ? barsHtml(sc, tip, 4, true) : '')+
-    (note ? '<p class="note2"><b>'+t('Auffällig: ','Notable: ')+'</b>'+note+'</p>' : '')+'</div>';
+    (note ? '<p class="note2"><b>'+t('Auffällig: ','Notable: ')+'</b>'+note+'</p>' : '')+
+    msgs.map(m => '<p class="msg">'+esc(m)+'</p>').join("")+
+    '<div class="go"><button class="btn pri" id="nextc">'+t('Nächster Fall','Next case')+'</button></div></div>';
+  document.getElementById("nextc").onclick = () => { roll(); if (scrollY > 0) scrollTo({top:0, behavior: reduced ? "auto" : "smooth"}); };
+  holdHeight();
 }
 
 function ask(sc){
@@ -727,7 +769,7 @@ function ask(sc){
   bar.innerHTML = '<div class="in">'+caseHtml(sc)+
     '<p class="q">'+t('Welches Land trifft der Ausfall am stärksten?','Which country is hit hardest by the shortfall?')+'<small>'+t('2 Punkte','2 points')+'</small></p>'+
     '<div class="opts" data-q="c">'+opts.map(i => '<button class="btn" data-v="'+i+'">'+C[i].flag+' '+esc(C[i].name)+'</button>').join("")+'</div>'+
-    '<p class="q">'+t('Wird daraus eine Kettenreaktion?','Will this become a chain reaction?')+'<small>'+t('gilt für jedes fünfte Gut, 1 Punkt','true for one good in five, 1 point')+'</small></p>'+
+    '<p class="q">'+inf('chain', t('Wird daraus eine Kettenreaktion?','Will this become a chain reaction?'))+'<small>'+t('gilt für jedes fünfte Gut, 1 Punkt','true for one good in five, 1 point')+'</small></p>'+
     '<div class="opts" data-q="k"><button class="btn" data-v="1">'+t('Ja','Yes')+'</button><button class="btn" data-v="0">'+t('Nein','No')+'</button></div>'+
     '<div class="go"><button class="btn pri" id="reveal" disabled>'+t('Ergebnis zeigen','Show result')+'</button><button class="btn" id="skip">'+t('Ohne Einschätzung zeigen','Show without estimate')+'</button></div></div>';
   bar.querySelectorAll(".opts .btn").forEach(b => b.onclick = () => {
@@ -737,6 +779,7 @@ function ask(sc){
     document.getElementById("reveal").disabled = tip.c === null || tip.k === null;
   });
   document.getElementById("reveal").onclick = () => show(sc, tip);
+  holdHeight();
   document.getElementById("skip").onclick = () => show(sc);
   const el = document.getElementById("panel");
   el.innerHTML = '<div class="hs">'+t('Wurf ','Roll ')+rollNo+' · HS '+esc(sc.hs)+' · '+esc(S[D.ns[sc.src]].name)+'</div><h2>'+esc(sc.name)+'</h2>'+leadHtml(sc)+
