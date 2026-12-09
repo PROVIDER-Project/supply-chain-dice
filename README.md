@@ -35,17 +35,18 @@ python3 -m http.server 8890
 # open http://localhost:8890
 ```
 
-`data.js` is **not part of this repository** (see Data). Without it the page
-shows a notice and does not start.
+`data.js` is included, so the page runs as it is.
 
 ## Data
 
-`data.js` holds precomputed scenario results derived from the OECD Inter-Country
-Input-Output Tables (edition 2025, year 2022) and CEPII BACI HS07 (version
-202601). The OECD terms do not clearly cover redistribution of derived matrices,
-so the file is generated locally and kept out of version control.
+`data.js` holds precomputed scenario results: own calculations based on the
+OECD Inter-Country Input-Output Tables (edition 2025, year 2022) and CEPII BACI
+HS07 (version 202601, Etalab Licence Ouverte 2.0). It contains no raw tables,
+only aggregated results per scenario, the output per node and the strongest
+links used for drawing. The file is not covered by the MIT licence of the code,
+see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
-To build it you need a GLM working directory containing
+To rebuild it you need a GLM working directory containing
 
 - `data/processed/A_matrix.npy`, `x_vector.npy`, `sector_labels.txt`
 - `data/processed/product_shares_2022.parquet`
