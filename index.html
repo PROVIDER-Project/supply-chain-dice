@@ -133,6 +133,16 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
 #bet .opts .btn{text-align:center;min-width:92px;padding:8px 12px}
 #bet .go{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 #bet .out{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13.5px}
+.race{display:grid;gap:4px;max-width:560px;margin:8px auto 0;text-align:left}
+.rr{display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;gap:8px;align-items:center;font-size:13.5px}
+.rr .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .rr .nm em{font-style:normal;font-size:11.5px;color:var(--blue);margin-left:4px}
+.rr .m{height:10px;background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.rr .m i{display:block;height:100%;background:var(--cyan);border-radius:5px}
+.rr .v{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:0}
+.rr.top .nm{font-weight:700} .rr.top .m i{background:#a3350f}
+.note2{margin:8px 0 0;font-size:13.5px} .note2 b{color:var(--blue)}
+#streak{font-size:12px;font-weight:650;color:var(--blue);border:1px solid var(--blue);border-radius:999px;padding:1px 10px;background:#fff}
+#streak.s3{background:var(--blue);color:#fff} #streak.s5{background:#a3350f;border-color:#a3350f;color:#fff}
 .gline{font-size:13px;color:var(--muted)} .gline b{color:var(--ink);font-family:var(--mono)}
 .mis1{font-size:13px;margin-top:6px;display:grid;grid-template-columns:1fr auto;gap:8px;line-height:1.35}
 .mis1 .v{font-family:var(--mono);color:var(--blue)}
@@ -175,6 +185,7 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
       <div class="cube" id="cube"></div>
     </button>
     <div id="dicehint" aria-live="polite">Würfel drücken, um ein Szenario zu starten</div>
+    <div id="streak" hidden></div>
   </div>
   <div class="lang"><a id="langsw" href="?lang=en" class="btn">English</a></div>
 </header>
@@ -266,7 +277,7 @@ const linkMax = D.links.length ? D.links[0][2] : 1;
 // ---------- Zustand ----------
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), stage = document.getElementById("stage");
 let W=0, H=0, dpr=1, tf = d3.zoomIdentity, userMoved = false;
-let betOpen = false, cur = null, T = 0, anim = null, hoverNode = -1, hoverCountry = -1, rollNo = 0;
+let betOpen = false, revealing = false, cur = null, T = 0, anim = null, hoverNode = -1, hoverCountry = -1, rollNo = 0;
 const relT = p => Math.max(0, Math.min(1, Math.log10(Math.max(p,1e-6)/0.01)/3));
 const impact = d3.interpolateRgbBasis(["#ffd98a","#f4a000","#a3350f"]);
 const STC = ["#087da4","#00a4d6","#7fcde6"];
@@ -411,7 +422,7 @@ function draw(){
   // Beschriftung
   ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   for (let i=0;i<C.length;i++){
-    const c = C[i], rs = c.r*k; if (i === srcC || (active && !betOpen && T > 3 && i === cur.top) || (rs < 9 && i !== hoverCountry)) continue;
+    const c = C[i], rs = c.r*k; if (i === srcC || (active && !betOpen && !revealing && T > 3 && i === cur.top) || (rs < 9 && i !== hoverCountry)) continue;
     const full = rs > 46, fs = Math.max(10, Math.min(15, rs*0.36))/k;
     ctx.font = "600 "+fs+"px system-ui,sans-serif";
     ctx.fillStyle = active && !betOpen && cur.ct[i] <= 0 ? "rgba(83,103,114,0.65)" : "#172d38";
@@ -423,7 +434,7 @@ function draw(){
     ctx.lineWidth = 4/k; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff"; ctx.fillStyle = "#172d38";
     ctx.strokeText(c.name, c.px, c.py - c.r - 5/k); ctx.fillText(c.name, c.px, c.py - c.r - 5/k);
   }
-  if (active && !betOpen && T > 3 && cur.top >= 0){   // Schild am stärksten betroffenen Land
+  if (active && !betOpen && !revealing && T > 3 && cur.top >= 0){   // Schild am stärksten betroffenen Land
     const c = C[cur.top], a = Math.min(1, T-3), fs = 13/k, pad = 6/k;
     const l1 = c.flag+" "+c.name, l2 = t("am stärksten betroffen","hardest hit")+" · "+usd(cur.ct[cur.top]);
     ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
@@ -448,14 +459,16 @@ function draw(){
 
 // ---------- Szenario abspielen ----------
 function stop(){ if (anim){ cancelAnimationFrame(anim); anim = null; } }
-function play(){
+function play(ms, onTick, onDone){
   stop();
   if (reduced){ T = 4; syncSteps(); draw(); return; }
+  if (typeof ms !== "number") ms = 1600;   // als Klick-Handler kommt ein Ereignis an
   T = 0; let last = performance.now();
   const tick = now => {
-    T = Math.min(4, T + (now-last)/1600); last = now;
+    T = Math.min(4, T + (now-last)/ms); last = now;
     syncSteps();
-    if (T >= 4){ anim = null; draw(); return; }
+    if (onTick) onTick();
+    if (T >= 4){ anim = null; draw(); if (onDone) onDone(); return; }
     anim = requestAnimationFrame(tick); draw();
   };
   anim = requestAnimationFrame(tick);
@@ -474,12 +487,52 @@ function leadHtml(sc){
     t('Annahme: Die Hälfte dieser Exporte fällt ein Jahr lang aus (','Assumption: half of these exports are lost for one year (')+usd(sc.shock)+').</p>';
 }
 
+// Aufgelaufener Verlust eines Landes zum Zeitpunkt T der Ausbreitung: nach Stufe 1, 2, 3 aus sc.cs, am Ende gesamt
+function lossAt(sc, ci, tt){
+  const r = (sc.cs || []).find(x => x[0] === ci), tot = sc.ct[ci];
+  const v = r ? [0, r[1], r[2], r[3], tot] : [0, tot/4, tot/2, 3*tot/4, tot];
+  const s = Math.max(0, Math.min(3, Math.floor(tt)));
+  return v[s] + (v[s+1]-v[s])*Math.max(0, Math.min(1, tt-s));
+}
+function barsHtml(sc, tip, tt, done){
+  const max = Math.max(1, ...tip.opts.map(i => sc.ct[i]));
+  return '<div class="race">'+tip.opts.map(i => '<div class="rr'+(done && i === sc.top ? ' top' : '')+'" data-c="'+i+'">'+
+    '<span class="nm">'+C[i].flag+' '+esc(C[i].name)+(i === tip.c ? ' <em>'+t('deine Einschätzung','your estimate')+'</em>' : '')+'</span>'+
+    '<span class="m"><i style="width:'+(100*lossAt(sc, i, tt)/max).toFixed(1)+'%"></i></span>'+
+    '<span class="v">'+(done ? usd(sc.ct[i]) : '')+'</span></div>').join("")+'</div>';
+}
+// Mit Einschätzung: erst läuft die Ausbreitung Stufe für Stufe, die Balken der Antwortländer wachsen mit,
+// das Ergebnis steht erst am Ende. Ohne Einschätzung (oder bei reduzierter Bewegung) sofort.
 function show(sc, tip){
-  betOpen = false;
+  if (tip && tip.opts && !reduced) reveal(sc, tip); else finish(sc, tip, true);
+}
+function reveal(sc, tip){
+  betOpen = false; revealing = true;
+  cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n]));
+  document.getElementById("dicehint").textContent = t("Wurf "+rollNo+" · die Ausbreitung läuft","Roll "+rollNo+" · the shock is spreading");
+  const bar = document.getElementById("bet");
+  bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<p class="q" id="rstage"></p>'+barsHtml(sc, tip, 0, false)+
+    '<div class="go"><button class="btn" id="skipr">'+t('Überspringen','Skip')+'</button></div></div>';
+  const max = Math.max(1, ...tip.opts.map(i => sc.ct[i])), rows = [...bar.querySelectorAll(".rr")], lab = document.getElementById("rstage");
+  let shown = -1;
+  const end = () => { if (!revealing || cur !== sc) return; stop(); finish(sc, tip, false); };
+  document.getElementById("skipr").onclick = end;
+  play(1150, () => {
+    rows.forEach(r => { r.querySelector("i").style.width = (100*lossAt(sc, +r.dataset.c, T)/max).toFixed(1)+"%"; });
+    const s = Math.min(3, Math.floor(T));
+    if (s !== shown){ shown = s; lab.textContent = t("Stufe ","Tier ")+(s+1)+t(" von 4: "," of 4: ")+STEPS[s][0]; }
+  }, () => setTimeout(end, 450));
+}
+function finish(sc, tip, animate){
+  betOpen = false; revealing = false;
   cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n]));
   const g = register(sc, tip);
-  renderOut(sc, g);
-  if (g.res && g.res.okC && g.res.okK) celebrate();
+  renderOut(sc, g, tip);
+  if (g.res){
+    const big = g.res.okC && (st.streak === 3 || (st.streak >= 5 && st.streak % 5 === 0));
+    if (big){ celebrate(st.streak >= 5 ? 3 : 2); toast(st.streak+t(" richtige Einschätzungen in Folge"," correct estimates in a row")); }
+    else if (g.res.okC && g.res.okK) celebrate(1);
+  }
   const c = C[D.nc[sc.src]], de = C.findIndex(k => k.iso === "DEU");
   document.getElementById("dicehint").textContent = t("Wurf "+rollNo+" · nochmal würfeln für den nächsten Fall","Roll "+rollNo+" · roll again for the next case");
   const byC = C.map((k,i) => ({i, v:sc.ct[i], p:100*sc.ct[i]/Math.max(k.x,1)})).filter(o => o.v > 0).sort((a,b) => b.v-a.v).slice(0,5);
@@ -522,7 +575,7 @@ function show(sc, tip){
   el.querySelectorAll(".row[data-n]").forEach(r => { r.onmouseenter = () => { hoverNode = +r.dataset.n; draw(); }; r.onmouseleave = () => { hoverNode = -1; draw(); }; });
   el.parentNode.scrollTop = 0;
   history.replaceState(null, "", "#hs="+sc.hs);
-  play();
+  if (animate) play(); else { stop(); T = 4; syncSteps(); draw(); }
 }
 
 // ---------- Spiel: Seltenheitsstufen, Album, Aufträge, Tipp vor der Auflösung ----------
@@ -578,8 +631,9 @@ function register(sc, tip){
   let res = null;
   if (tip){
     const okC = tip.c === sc.top, okK = tip.k === (sc.tier >= 3), pts = (okC ? 2 : 0) + (okK ? 1 : 0);
+    const lost = okC ? 0 : st.streak;
     if (okC){ st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
-    st.bet += pts; res = {okC, okK, pts};
+    st.bet += pts; res = {okC, okK, pts, lost};
   }
   if (isNew) st.seen.push(sc.hs);
   save();
@@ -590,7 +644,14 @@ function register(sc, tip){
   return {isNew, res};
 }
 
+function renderStreak(){
+  const e = document.getElementById("streak"), n = st.on ? st.streak : 0;
+  e.hidden = n < 1;
+  e.className = n >= 5 ? "s5" : n >= 3 ? "s3" : "";
+  e.textContent = n === 1 ? t("1 richtige Einschätzung","1 correct estimate") : n+t(" richtige in Folge"," correct in a row");
+}
 function renderGame(){
+  renderStreak();
   const a = seenSc(), done = new Set(doneIds()), open = MISSIONS.filter(m => !done.has(m.id)).slice(0, 3);
   const best = a.slice().sort((x, y) => y.depth - x.depth).slice(0, 5);
   const el = document.getElementById("game");
@@ -608,7 +669,7 @@ function renderGame(){
       (best.length ? '<h3>'+t('Tiefste Kaskaden','Deepest cascades')+'</h3>'+best.map(s => '<button class="find" data-hs="'+s.hs+'"><span class="dot" style="background:'+TIERS[s.tier].c+'"></span><span>'+esc(s.name)+'</span><span class="v">'+nf0.format(s.depth*100)+PC+'</span></button>').join("") : '')+
       '<p style="margin:10px 0 0"><button class="btn" id="reset">'+t('Verlauf löschen','Clear history')+'</button></p>'+
     '</details>';
-  document.getElementById("beton").onchange = e => { st.on = e.target.checked; save(); };
+  document.getElementById("beton").onchange = e => { st.on = e.target.checked; save(); renderStreak(); };
   document.getElementById("sndon").onchange = e => { st.snd = e.target.checked; save(); if (st.snd) diceSound(); };
   el.querySelectorAll(".find").forEach(b => b.onclick = () => { if (!dice.disabled) show(byHs.get(b.dataset.hs)); });
   document.getElementById("reset").onclick = () => {
@@ -623,23 +684,44 @@ function caseHtml(sc){
     '<div class="from">'+t('fällt aus in ','shortfall in ')+'<b>'+esc(c.name)+'</b><span> · '+nf0.format(sc.share)+PC+t(' des Welthandels',' of world trade')+'</span></div></div></div>';
 }
 
-function renderOut(sc, g){   // Ergebniszeile unter dem Würfel
+// Ein Satz zu dem, was an diesem Fall auffällt, aus den Daten des Szenarios (der erste zutreffende)
+function notable(sc){
+  const cs = (sc.cs || []).filter(r => r[0] !== ROWI), nm = i => C[i].flag+' '+esc(C[i].name);
+  if (sc.top === sc.sc) return t('Am stärksten betroffen ist das Lieferland selbst.','The supplier country itself is hit hardest.');
+  const first = cs.slice().sort((a, b) => b[1]-a[1])[0];
+  if (first && first[1] > 0 && first[0] !== sc.top) return t('Nach der ersten Stufe vorn: ','Ahead after the first tier: ')+nm(first[0])+t('. Am Ende am stärksten betroffen: ','. Hit hardest in the end: ')+nm(sc.top)+'.';
+  if (sc.ct[DE] > sc.ct[CN] && sc.top !== DE) return t('Deutschland ist hier stärker betroffen als China.','Germany is hit harder here than China.');
+  const rel = cs.map(r => [r[0], 100*sc.ct[r[0]]/Math.max(C[r[0]].x, 1)]).sort((a, b) => b[1]-a[1])[0];
+  if (rel && rel[0] !== sc.top && rel[1] >= 0.1) return t('Gemessen an der eigenen Produktion am stärksten betroffen: ','Hit hardest relative to its own output: ')+nm(rel[0])+' ('+pct(rel[1])+').';
+  if (sc.eu/sc.total >= 0.3) return nf0.format(100*sc.eu/sc.total)+PC+t(' des Verlusts fallen in der EU-27 an.',' of the loss falls on the EU-27.');
+  const share = 100*sc.ct[sc.top]/sc.total;
+  if (share >= 50) return nf0.format(share)+PC+t(' des Verlusts treffen ein einziges Land: ',' of the loss hits a single country: ')+nm(sc.top)+'.';
+  if (share < 20) return t('Der Verlust verteilt sich breit: Kein Land trägt mehr als ','The loss is spread widely: no country bears more than ')+nf0.format(share)+PC+'.';
+  if (sc.total >= 1.5*sc.shock) return t('Im Modell wird aus ','In the model, ')+usd(sc.shock)+t(' Exportausfall ein Produktionsverlust von ',' of lost exports turn into an output loss of ')+usd(sc.total)+'.';
+  return '';
+}
+function renderOut(sc, g, tip){   // Ergebniszeile unter dem Würfel
+  const note = notable(sc);
   const tier = TIERS[sc.tier], bar = document.getElementById("bet");
   bar.hidden = false;
   bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<div class="out"><span class="chip" style="background:'+tier.c+'">'+tier.n+'</span>'+
     '<span>'+nf0.format(sc.depth*100)+PC+t(' des Verlusts entstehen erst ab Stufe 2.',' of the loss arises only from tier 2 onwards.')+'</span>'+
     (g.isNew ? '<span class="chip new">'+t('erstmals untersucht, +','examined for the first time, +')+tier.p+'</span>' : '')+'</div>'+
     (g.res ? '<div class="out" style="margin-top:6px"><span>'+(g.res.okC ? t('Land richtig eingeschätzt','Country estimated correctly') : t('Land falsch eingeschätzt, am stärksten betroffen: ','Wrong country, hardest hit: ')+C[sc.top].flag+' '+esc(C[sc.top].name))+'. '+
-      (g.res.okK ? t('Kettenreaktion richtig eingeschätzt','Chain reaction judged correctly') : t('Kettenreaktion falsch eingeschätzt','Chain reaction judged wrongly'))+'. <b>+'+g.res.pts+t(' Punkte',' points')+'</b></span></div>' : '')+'</div>';
+      (g.res.okK ? t('Kettenreaktion richtig eingeschätzt','Chain reaction judged correctly') : t('Kettenreaktion falsch eingeschätzt','Chain reaction judged wrongly'))+'. <b>+'+g.res.pts+t(' Punkte',' points')+'</b>'+
+      (g.res.lost >= 2 ? ' · '+t('Serie von ','Streak of ')+g.res.lost+t(' beendet',' ended') : '')+'</span></div>' : '')+
+    (g.res && tip && tip.opts ? barsHtml(sc, tip, 4, true) : '')+
+    (note ? '<p class="note2"><b>'+t('Auffällig: ','Notable: ')+'</b>'+note+'</p>' : '')+'</div>';
 }
 
 function ask(sc){
-  stop(); cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n])); betOpen = true; T = 0; draw();
-  const c = C[sc.sc], tip = {c:null, k:null};
+  stop(); cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n])); betOpen = true; revealing = false; T = 0; draw();
+  const c = C[sc.sc], tip = {c:null, k:null, opts:null};
   document.getElementById("dicehint").textContent = t("Wurf "+rollNo+": erst einschätzen, dann Ergebnis zeigen","Roll "+rollNo+": estimate first, then show the result");
   const order = d3.range(C.length).filter(i => sc.ct[i] > 0 && i !== ROWI).sort((x, y) => sc.ct[y] - sc.ct[x]);
   const extra = order[3 + Math.floor(Math.random()*Math.max(1, Math.min(6, order.length-3)))];
   const opts = d3.shuffle([order[0], order[1], order[2], extra].filter(i => i !== undefined));
+  tip.opts = opts;
   const bar = document.getElementById("bet");
   bar.hidden = false;
   bar.innerHTML = '<div class="in">'+caseHtml(sc)+
@@ -720,14 +802,15 @@ const unlock = () => { try { const ac = audio(); if (!ac) return; if (ac.state !
 window.__diceGraph = diceGraph;
 // Beide Einschätzungen richtig: Konfetti fällt von oben, dazu ein kurzer aufsteigender Dreiklang (Ton abschaltbar).
 // Bei „Bewegung reduzieren“ entfällt das Konfetti.
-function winSound(){
+function winSound(level){
   if (st.snd === false) return;
   try {
     const ac = audio(); if (!ac) return;
     const go = () => {
       const t0 = ac.currentTime + 0.03, out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        const at = t0 + 0.09*i, o = ac.createOscillator(), og = ac.createGain(), len = i === 3 ? 0.5 : 0.16;
+      const notes = level >= 2 ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568] : [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, i) => {
+        const at = t0 + 0.09*i, o = ac.createOscillator(), og = ac.createGain(), len = i === notes.length-1 ? 0.5 + 0.2*(level-1) : 0.16;
         o.type = "triangle"; o.frequency.setValueAtTime(f, at);
         og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(0.3, at+0.012); og.gain.exponentialRampToValueAtTime(0.0001, at+len);
         o.connect(og); og.connect(out); o.start(at); o.stop(at+len+0.02);
@@ -737,7 +820,7 @@ function winSound(){
   } catch (e) {}
 }
 let confettiRaf = 0;
-function confetti(){
+function confetti(level){
   if (reduced) return;
   cancelAnimationFrame(confettiRaf);
   document.querySelectorAll("canvas.confetti").forEach(c => c.remove());
@@ -748,11 +831,11 @@ function confetti(){
   document.body.appendChild(cv);
   const cx = cv.getContext("2d"); cx.scale(dpr, dpr);
   const COL = ["#0077B6","#2ec4b6","#e07a5f","#f4a261","#ffd166","#7b2cbf"];
-  const ps = d3.range(Math.round(Math.min(220, 90 + W/8))).map(() => ({
-    x: Math.random()*W, y: -20 - Math.random()*H*0.5, vy: 140 + Math.random()*180, vx: -40 + Math.random()*80,
+  const ps = d3.range(Math.round(Math.min(220, 90 + W/8)*(level >= 3 ? 2.4 : level === 2 ? 1.6 : 1))).map(() => ({
+    x: Math.random()*W, y: -20 - Math.random()*H*(0.5 + 0.35*(level-1)), vy: 140 + Math.random()*180, vx: -40 + Math.random()*80,
     w: 6 + Math.random()*6, h: 9 + Math.random()*8, a: Math.random()*6.28, va: -6 + Math.random()*12,
     ph: Math.random()*6.28, c: COL[Math.floor(Math.random()*COL.length)] }));
-  const t0 = performance.now(), DUR = 3600; let last = t0;
+  const t0 = performance.now(), DUR = 3600 + 900*(level-1); let last = t0;
   (function frame(now){
     const dt = Math.min(0.05, (now-last)/1000), el = now - t0; last = now;
     cx.clearRect(0, 0, W, H);
@@ -767,7 +850,7 @@ function confetti(){
     if (alive && el < DUR) confettiRaf = requestAnimationFrame(frame); else cv.remove();
   })(t0);
 }
-function celebrate(){ winSound(); confetti(); }
+function celebrate(level){ level = level || 1; winSound(level); confetti(level); }
 window.__celebrate = celebrate;
 function roll(){
   if (dice.disabled) return;
@@ -793,7 +876,7 @@ cv.addEventListener("pointermove", e => {
   if (i !== undefined){
     hoverNode = i;
     html = '<div class="n">'+label(i)+'</div><div>'+t('Produktion: ','Output: ')+usd(D.x[i])+'</div>';
-    if (cur && !betOpen){
+    if (cur && !betOpen && !revealing){
       const n = cur.map.get(i);
       if (i === cur.src) html += '<div class="v">'+t('Auslöser: ','Trigger: ')+usd(cur.shock)+t(' Exportausfall',' of exports lost')+'</div>';
       if (n) html += '<div class="v">'+t('Verlust: ','Loss: ')+usd(n[1])+' ('+pct(n[2])+')</div><div>'+t('erreicht vor allem in Stufe ','reached mainly in tier ')+n[3]+'</div>';
@@ -804,7 +887,7 @@ cv.addEventListener("pointermove", e => {
     const ci = C.findIndex(c => Math.hypot(c.px-wx, c.py-wy) <= c.r);
     if (ci >= 0){
       html = '<div class="n">'+C[ci].flag+' '+esc(C[ci].name)+'</div><div>'+t('Produktion: ','Output: ')+usd(C[ci].x)+'</div>';
-      if (cur && !betOpen && cur.ct[ci] > 0) html += '<div class="v">'+t('Verlust gesamt: ','Total loss: ')+usd(cur.ct[ci])+' ('+pct(100*cur.ct[ci]/Math.max(C[ci].x,1))+')</div>';
+      if (cur && !betOpen && !revealing && cur.ct[ci] > 0) html += '<div class="v">'+t('Verlust gesamt: ','Total loss: ')+usd(cur.ct[ci])+' ('+pct(100*cur.ct[ci]/Math.max(C[ci].x,1))+')</div>';
     }
   }
   if (html){ tip.innerHTML = html; tip.style.display = "block";

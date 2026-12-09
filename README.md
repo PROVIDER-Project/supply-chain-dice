@@ -26,6 +26,11 @@ simple propagation model. They are not forecasts and must not be cited.
   is shown, levels by cascade depth, a record of the cases already seen and a
   set of tasks. Progress is stored in the browser only (`localStorage`, key
   `glm-wuerfel-v1`). No tracking, no cookies, no external requests.
+- After an estimate the result is revealed tier by tier: bars for the four
+  answer countries grow with the cumulative loss after tier 1, 2 and 3
+  (`cs` in `data.js`) before the verdict appears; it can be skipped. Each
+  result adds one data-derived observation ("Notable: ..."). A run of correct
+  estimates is shown next to the dice.
 - Interface in English and German (`?lang=de`, `?lang=en`). A single case can
   be linked with `#hs=<HS6 code>`, for example `#hs=120100`.
 

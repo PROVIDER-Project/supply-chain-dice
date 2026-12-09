@@ -252,6 +252,10 @@ def main():
             "nodes": nodes,
             "edges": edges,
             "ct": [round(float(v), 1) for v in ct],
+            # cumulative loss of the twelve hardest-hit countries after tier 1, 2 and 3 (for the staged reveal)
+            "cs": [[int(c)] + [round(float(np.bincount(node_c, weights=r, minlength=len(countries))[c]), 1)
+                               for r in (r1, r1 + r2, r1 + r2 + r3)]
+                   for c in np.argsort(ct)[::-1][:12] if ct[c] > 0],
         })
 
     data = {
