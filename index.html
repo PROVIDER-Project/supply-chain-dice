@@ -380,6 +380,15 @@ function draw(){
       for (const [a,b,v] of E){ ctx.lineWidth = (0.7+3.6*Math.sqrt(v/vmax))/k; curve(a,b,p); }
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // am stärksten betroffenes Land: getönte Scheibe und kräftiger Doppelring, erst im Gesamtbild
+    if (ca > 0 && cur.top >= 0){
+      const c = C[cur.top];
+      ctx.globalAlpha = ca;
+      ctx.beginPath(); ctx.arc(c.px,c.py,c.r,0,6.2832); ctx.fillStyle = "rgba(163,53,15,0.16)"; ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 7/k; ctx.beginPath(); ctx.arc(c.px,c.py,c.r+6/k+1.5,0,6.2832); ctx.stroke();
+      ctx.strokeStyle = "#a3350f"; ctx.lineWidth = 4/k; ctx.beginPath(); ctx.arc(c.px,c.py,c.r+6/k+1.5,0,6.2832); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     // betroffene Branchen
     const dmax = cur.nodes[0][1];
     for (const [i,dx,rel,hop] of cur.nodes){
@@ -405,7 +414,7 @@ function draw(){
   // Beschriftung
   ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   for (let i=0;i<C.length;i++){
-    const c = C[i], rs = c.r*k; if (i === srcC || (rs < 9 && i !== hoverCountry)) continue;
+    const c = C[i], rs = c.r*k; if (i === srcC || (active && !betOpen && T > 3 && i === cur.top) || (rs < 9 && i !== hoverCountry)) continue;
     const full = rs > 46, fs = Math.max(10, Math.min(15, rs*0.36))/k;
     ctx.font = "600 "+fs+"px system-ui,sans-serif";
     ctx.fillStyle = active && !betOpen && cur.ct[i] <= 0 ? "rgba(83,103,114,0.65)" : "#172d38";
@@ -416,6 +425,19 @@ function draw(){
     ctx.font = "700 "+(15/k)+"px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
     ctx.lineWidth = 4/k; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff"; ctx.fillStyle = "#172d38";
     ctx.strokeText(c.name, c.px, c.py - c.r - 5/k); ctx.fillText(c.name, c.px, c.py - c.r - 5/k);
+  }
+  if (active && !betOpen && T > 3 && cur.top >= 0){   // Schild am stärksten betroffenen Land
+    const c = C[cur.top], a = Math.min(1, T-3), fs = 13/k, pad = 6/k;
+    const l1 = c.flag+" "+c.name, l2 = t("am stärksten betroffen","hardest hit")+" · "+usd(cur.ct[cur.top]);
+    ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.font = "700 "+fs+"px system-ui,sans-serif"; const w1 = ctx.measureText(l1).width;
+    ctx.font = "600 "+(fs*0.82)+"px system-ui,sans-serif"; const w2 = ctx.measureText(l2).width;
+    const bw = Math.max(w1,w2)+2*pad, bh = fs*2.35+pad, by = c.py - c.r - 10/k - 1.5 - (cur.top === srcC ? 22/k : 0), bx = c.px - bw/2;
+    ctx.fillStyle = "#a3350f"; ctx.beginPath(); ctx.roundRect(bx, by-bh, bw, bh, 5/k); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(c.px-6/k, by-0.5/k); ctx.lineTo(c.px+6/k, by-0.5/k); ctx.lineTo(c.px, by+6/k); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "700 "+fs+"px system-ui,sans-serif"; ctx.fillText(l1, c.px, by-bh+pad*0.6+fs);
+    ctx.font = "600 "+(fs*0.82)+"px system-ui,sans-serif"; ctx.fillText(l2, c.px, by-pad*0.9);
+    ctx.globalAlpha = 1;
   }
   if (active && k*14 > 30){
     ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = (10.5/k)+"px system-ui,sans-serif";
@@ -582,12 +604,14 @@ function renderGame(){
     '<details'+(el.querySelector("details[open]") ? ' open' : '')+'><summary>'+t('Aufgaben und Verlauf (','Tasks and history (')+done.size+t(' von ',' of ')+MISSIONS.length+t(' gelöst)',' complete)')+'</summary>'+
       open.slice(1).map(m => '<div class="mis"><span>'+esc(m.t)+'</span><span class="v">'+Math.min(m.f(a), m.n)+'/'+m.n+'</span></div>').join("")+
       '<label class="tog"><input type="checkbox" id="beton"'+(st.on ? ' checked' : '')+'> '+t('Vor dem Ergebnis einschätzen','Estimate before the result')+'</label>'+
+      '<label class="tog"><input type="checkbox" id="sndon"'+(st.snd !== false ? ' checked' : '')+'> '+t('Ton beim Würfeln','Sound when rolling')+'</label>'+
       '<h3>'+t('Untersucht nach Stufe','Examined by level')+'</h3>'+
       [4,3,2,1].map(tt => '<div class="tc"><span class="dot" style="background:'+TIERS[tt].c+'"></span><span>'+TIERS[tt].n+': '+cnt(a, s => s.tier === tt)+t(' von ',' of ')+cnt(D.scen, s => s.tier === tt)+'</span></div>').join("")+
       (best.length ? '<h3>'+t('Tiefste Kaskaden','Deepest cascades')+'</h3>'+best.map(s => '<button class="find" data-hs="'+s.hs+'"><span class="dot" style="background:'+TIERS[s.tier].c+'"></span><span>'+esc(s.name)+'</span><span class="v">'+nf0.format(s.depth*100)+PC+'</span></button>').join("") : '')+
       '<p style="margin:10px 0 0"><button class="btn" id="reset">'+t('Verlauf löschen','Clear history')+'</button></p>'+
     '</details>';
   document.getElementById("beton").onchange = e => { st.on = e.target.checked; save(); };
+  document.getElementById("sndon").onchange = e => { st.snd = e.target.checked; save(); if (st.snd) diceSound(); };
   el.querySelectorAll(".find").forEach(b => b.onclick = () => { if (!dice.disabled) show(byHs.get(b.dataset.hs)); });
   document.getElementById("reset").onclick = () => {
     if (!confirm(t("Verlauf mit allen untersuchten Gütern und Punkten löschen?","Delete the history with all examined goods and points?"))) return;
@@ -658,10 +682,29 @@ function nextScenario(){
   if (cur && D.scen[i] === cur && bag.length) i = bag.pop();
   return D.scen[i];
 }
+// Leises Würfelgeräusch: kurze gefilterte Rauschimpulse mit wachsendem Abstand, im Browser erzeugt (keine Audiodatei)
+let AC = null;
+function diceSound(){
+  if (st.snd === false) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const len = Math.floor(AC.sampleRate*0.05), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i=0;i<len;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 3);
+    const t0 = AC.currentTime + 0.02, hits = [0, 0.12, 0.23, 0.35, 0.49, 0.65, 0.84, 1.0];
+    hits.forEach((dt, i) => {
+      const src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(), last = i === hits.length-1;
+      src.buffer = buf; src.playbackRate.value = last ? 0.6 : 0.85 + 0.35*Math.random();
+      bp.type = "bandpass"; bp.frequency.value = last ? 700 : 1500 + 900*Math.random(); bp.Q.value = 1.2;
+      g.gain.value = (last ? 0.16 : 0.10)*(1 - 0.05*i);
+      src.connect(bp); bp.connect(g); g.connect(AC.destination); src.start(t0+dt);
+    });
+  } catch (e) {}
+}
 function roll(){
   if (dice.disabled) return;
   const sc = nextScenario(), f = 1+Math.floor(Math.random()*6);
-  rollNo++;
+  rollNo++; diceSound();
   turnsX += 2; turnsY += 2;
   cube.style.transform = "rotateX("+(FACE[f][0]+360*turnsX-14)+"deg) rotateY("+(FACE[f][1]+360*turnsY+18)+"deg)";
   const next = st.on ? ask : show;
