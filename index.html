@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lieferketten-Würfel · GLM</title>
+<style>
+/* Gestaltung nach provider-project.github.io (assets/css/site.css): Farben, Schrift, Kopfzeile */
+:root{
+  color-scheme:light;
+  --ink:#172d38; --muted:#536772; --blue:#087da4; --cyan:#00a4d6; --orange:#f4a000; --line:#dce6ea; --soft:#f3f8fa;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#fff;color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-synthesis:none;display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden}
+h1,h2,h3{line-height:1.15;font-weight:650;letter-spacing:-.035em}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding:10px 24px;
+  border-bottom:1px solid var(--line);background:#fff}
+.brand{display:flex;align-items:center;gap:1.1rem;min-width:0}
+.brand img{width:150px;height:auto;display:block;flex:none}
+.brand div{border-left:1px solid var(--line);padding-left:1.1rem;min-width:0}
+.brand h1{font-size:17px;margin:0}
+.brand p{margin:3px 0 0;color:var(--muted);font-size:12.5px;line-height:1.35}
+.dicewrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+#dice{width:64px;height:64px;border:0;background:none;padding:0;cursor:pointer;perspective:320px;border-radius:14px}
+#dice:focus-visible{outline:3px solid var(--blue);outline-offset:5px}
+#dice:disabled{cursor:progress}
+.cube{width:56px;height:56px;margin:4px;position:relative;transform-style:preserve-3d;
+  transform:rotateX(-18deg) rotateY(24deg);transition:transform 1.05s cubic-bezier(.2,.75,.25,1)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;background:linear-gradient(145deg,#fff,#e8f1f5);
+  border:1.5px solid var(--blue);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:7px;gap:2px}
+.face i{border-radius:50%;background:var(--ink);width:9px;height:9px;place-self:center;visibility:hidden}
+.face i.on{visibility:visible}
+.f1{transform:translateZ(28px)} .f6{transform:rotateY(180deg) translateZ(28px)}
+.f2{transform:rotateY(90deg) translateZ(28px)} .f5{transform:rotateY(-90deg) translateZ(28px)}
+.f3{transform:rotateX(90deg) translateZ(28px)} .f4{transform:rotateX(-90deg) translateZ(28px)}
+#dicehint{font-size:12.5px;color:var(--muted);min-height:18px;text-align:center;max-width:46vw;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dicehint b{color:var(--ink);font-weight:650}
+.tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;align-items:center;z-index:2}
+.btn{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 12px;
+  font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{background:var(--soft);border-color:var(--blue)}
+.btn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+main{display:grid;grid-template-columns:1fr 372px;min-height:0}
+#stage{position:relative;min-height:0;min-width:0;background:#fff}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 6px 20px rgba(23,45,56,.14);padding:7px 10px;font-size:12.5px;max-width:270px;display:none;z-index:3}
+#tip .n{font-weight:650} #tip .v{font-family:var(--mono);color:var(--blue)}
+#legend{position:absolute;left:14px;bottom:12px;font-size:11.5px;color:var(--muted);background:#ffffffe6;
+  padding:6px 9px;border-radius:6px;border:1px solid var(--line)}
+#legend .bar{width:150px;height:8px;border-radius:4px;background:linear-gradient(90deg,#ffd98a,#f4a000,#a3350f);margin:4px 0 2px}
+#legend .sc{display:flex;justify-content:space-between;font-family:var(--mono)}
+aside{border-left:1px solid var(--line);background:var(--soft);overflow:auto;padding:18px 18px 24px}
+aside h2{font-size:21px;margin:4px 0 6px}
+aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;margin:20px 0 6px}
+.hs{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.lead{margin:8px 0 0;font-size:14px}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+.kpi b{display:block;font-family:var(--mono);font-size:14.5px;color:var(--blue);white-space:nowrap}
+.kpi span{font-size:11.5px;color:var(--muted);line-height:1.3;display:block}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.step{display:flex;gap:8px;align-items:center;text-align:left;background:#fff;border:1px solid var(--line);
+  color:var(--ink);border-radius:10px;padding:6px 9px;font:inherit;font-size:13px;line-height:1.35;cursor:pointer}
+.step small{color:var(--muted)}
+.step .d{width:10px;height:10px;border-radius:50%;flex:none}
+.step[aria-current=true]{border-color:var(--blue);box-shadow:inset 3px 0 0 var(--blue)}
+.step:focus-visible{outline:3px solid var(--blue)}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line);cursor:default}
+.row .v{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+.row .m{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.row .m i{display:block;height:100%;background:var(--cyan)}
+.row small{color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+.empty{color:var(--muted);font-size:14px}
+#game{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.gs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.gs div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.gs b{display:block;font-family:var(--mono);font-size:16px;color:var(--ink)}
+.gs span{font-size:11.5px;color:var(--muted);display:block;line-height:1.3}
+.prog{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;background:var(--blue)}
+#game h3{margin:14px 0 4px}
+.mis{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;line-height:1.35;padding:5px 0;border-bottom:1px solid var(--line)}
+.mis .v{font-family:var(--mono);font-size:12.5px;color:var(--blue);white-space:nowrap}
+.tog{display:flex;gap:7px;align-items:center;font-size:13px;margin-top:10px;cursor:pointer}
+.tog input{accent-color:var(--blue);width:15px;height:15px}
+#game details{margin-top:10px;font-size:13px}
+#game summary{cursor:pointer;color:var(--blue);font-weight:650}
+.find{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;
+  border-bottom:1px solid var(--line);padding:5px 0;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.find:hover{color:var(--blue)} .find:focus-visible{outline:3px solid var(--blue)}
+.find .v{font-family:var(--mono);font-size:12.5px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.tc{display:flex;gap:7px;align-items:center;padding:2px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 2px}
+.chip{font-size:12px;font-weight:650;color:#fff;border-radius:999px;padding:2px 10px}
+.chip.new{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.depth{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.res{margin:8px 0 0;font-size:13px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:6px;padding:6px 9px}
+.q{margin:14px 0 6px;font-size:14px;font-weight:650}
+.q small{font-weight:400;color:var(--muted);display:block}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opts .btn{text-align:left}
+.btn.sel{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.pri:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;
+  padding:8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(23,45,56,.2);display:none;z-index:4;max-width:90%;text-align:center}
+[hidden]{display:none !important}
+#foot{border-top:1px solid var(--line);padding:6px 16px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.45;background:#fff}
+#foot a{color:inherit}
+.warn{margin:8px 0 0;font-size:12.5px;color:var(--ink);background:#fff7e6;border:1px solid #f4d38a;border-left:3px solid var(--orange);border-radius:6px;padding:6px 9px}
+.lang{justify-self:end} .lang a{text-decoration:none;display:inline-block}
+#bet{border-bottom:1px solid var(--line);background:var(--soft);padding:10px 16px 12px;text-align:center}
+#bet .in{max-width:820px;margin:0 auto}
+.case{display:flex;align-items:center;justify-content:center;gap:14px;text-align:left;margin-bottom:10px}
+.case .fl{font-size:46px;line-height:1}
+.case .good{font-size:24px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:var(--ink)}
+.case .from{font-size:16px;color:var(--muted);margin-top:2px}
+.case .from b{color:var(--blue);font-weight:700;font-size:18px}
+.case .from span{font-size:13px}
+#bet .q{margin:8px 0 5px;font-size:13.5px}
+#bet .q:first-child{margin-top:0}
+#bet .q small{display:inline;margin-left:6px}
+#bet .opts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+#bet .opts .btn{text-align:center;min-width:92px;padding:8px 12px}
+#bet .go{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#bet .out{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13.5px}
+.gline{font-size:13px;color:var(--muted)} .gline b{color:var(--ink);font-family:var(--mono)}
+.mis1{font-size:13px;margin-top:6px;display:grid;grid-template-columns:1fr auto;gap:8px;line-height:1.35}
+.mis1 .v{font-family:var(--mono);color:var(--blue)}
+#panel details{margin-top:14px;font-size:13px}
+#panel summary{cursor:pointer;color:var(--blue);font-weight:650}
+#hint2{display:none}
+@media (max-width:900px){
+  body{overflow:auto;display:block}
+  header{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .brand{flex-direction:column;gap:.5rem} .brand div{border-left:0;padding-left:0}
+  #bet .q small{display:block;margin-left:0}
+  #dicehint{max-width:92vw;white-space:normal}
+  main{display:block}
+  #stage{height:50vh;min-height:300px}
+  canvas{touch-action:pan-y}
+  .brand p{display:none}
+  .lang{justify-self:center}
+  header{gap:8px;padding:8px 14px}
+  #zin,#zout{display:none}
+  #hint2{display:block;position:absolute;left:10px;top:12px;font-size:11px;color:var(--muted);background:#ffffffe6;border:1px solid var(--line);border-radius:6px;padding:4px 7px}
+  #legend{font-size:10.5px;padding:4px 7px} #legend .bar{width:110px}
+  #bet .opts .btn{flex:1 1 40%}
+  .case .fl{font-size:38px} .case .good{font-size:20px}
+  aside{border-left:0;border-top:1px solid var(--line)}
+}
+@media (prefers-reduced-motion:reduce){.cube{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="provider-logo.png" width="1496" height="300" alt="PROVIDER">
+    <div>
+      <h1>Lieferketten-Würfel</h1>
+      <p>Was passiert, wenn bei einem Gut das wichtigste Lieferland ausfällt? Forschungsdemonstrator, Modellrechnung.</p>
+    </div>
+  </div>
+  <div class="dicewrap">
+    <button id="dice" aria-label="Würfeln: neues Szenario durchspielen" title="Würfeln">
+      <div class="cube" id="cube"></div>
+    </button>
+    <div id="dicehint" aria-live="polite">Würfel drücken, um ein Szenario zu starten</div>
+  </div>
+  <div class="lang"><a id="langsw" href="?lang=en" class="btn">English</a></div>
+</header>
+<section id="bet" hidden aria-live="polite"></section>
+<main>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+  <div class="tools">
+      <button class="btn" id="zin" aria-label="Vergrößern">+</button>
+      <button class="btn" id="zout" aria-label="Verkleinern">−</button>
+      <button class="btn" id="zfit">Ganzer Graph</button>
+    </div>
+    <div id="tip"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="hint2">Zwei Finger: zoomen und verschieben</div>
+    <div id="legend">Produktionsverlust je Branche
+      <div class="bar"></div><div class="sc"><span>0,01 %</span><span>0,3 %</span><span>10 %</span></div>
+    </div>
+  </div>
+  <aside><div id="game"></div><div id="panel"></div></aside>
+</main>
+<footer id="foot"><span class="src"></span> · <span class="fund"></span> · <a id="f-imp" href="https://projekt-provider.de/impressum/"></a> · <a id="f-ds" href="https://projekt-provider.de/datenschutzerklaerung-2/"></a></footer>
+
+<script src="vendor/d3/d3.min.js"></script>
+<script src="data.js"></script>
+<script>if(!window.WUERFEL)document.body.insertAdjacentHTML("afterbegin",'<p role="alert" style="margin:0;padding:12px 16px;background:#fff3cd;color:#3d2c00;font:15px system-ui,sans-serif">data.js fehlt / is missing. Erzeugen mit dem Exportskript, siehe README. Build it with the export script, see README.</p>');</script>
+<script>
+(function(){
+"use strict";
+const D = window.WUERFEL, C = D.countries, S = D.sectors, N = D.x.length;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Sprache: ?lang=en oder ?lang=de, sonst das lang-Attribut der Seite (die veröffentlichte Fassung trägt lang="en")
+const EN = (new URLSearchParams(location.search).get("lang") || document.documentElement.lang) === "en";
+const t = (de, en) => EN ? en : de;
+document.documentElement.lang = EN ? "en" : "de";
+if (EN){
+  C.forEach(c => { c.name = c.name_en || c.name; });
+  S.forEach(x => { x.name = x.name_en || x.name; });
+  D.scen.forEach(x => { x.name = x.name_en || x.name; });
+}
+const LOC = EN ? "en-US" : "de-DE", PC = EN ? "%" : " %";
+const nf1 = new Intl.NumberFormat(LOC,{maximumFractionDigits:1,minimumFractionDigits:1});
+const nf0 = new Intl.NumberFormat(LOC,{maximumFractionDigits:0});
+const usd = m => Math.abs(m) >= 1000 ? nf1.format(m/1000)+t(" Mrd. USD"," bn USD") : (Math.abs(m) >= 10 ? nf0.format(m) : nf1.format(m))+t(" Mio. USD"," m USD");
+const dec = x => EN ? x : x.replace(".",",");
+const pct = p => (p >= 1 ? nf1.format(p) : p >= 0.1 ? dec(p.toFixed(2)) : dec(p.toFixed(3)))+PC;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---------- Layout: Länder an der Weltkarte angelehnt, ohne Überlappung ----------
+const KX = 4.4, KY = 7.4;
+C.forEach(c => { c.r = 1.5*Math.pow(Math.max(c.x,1),0.215); c.ax = Math.min(c.lon,150)*KX; c.ay = -c.lat*KY; c.x0 = c.ax; c.y0 = c.ay; });
+const simNodes = C.map(c => ({x:c.ax, y:c.ay, c}));
+const sim = d3.forceSimulation(simNodes)
+  .force("x", d3.forceX(d => d.c.ax).strength(0.12))
+  .force("y", d3.forceY(d => d.c.ay).strength(0.12))
+  .force("collide", d3.forceCollide(d => d.c.r + 5).iterations(4)).stop();
+for (let i=0;i<500;i++) sim.tick();
+simNodes.forEach(n => { n.c.px = n.x; n.c.py = n.y; });
+
+const perC = S.length, GA = Math.PI*(3-Math.sqrt(5));
+const nx = new Float32Array(N), ny = new Float32Array(N), nr = new Float32Array(N);
+for (let i=0;i<N;i++){
+  const c = C[D.nc[i]], s = D.ns[i];
+  const rad = c.r*0.86*Math.sqrt((s+0.5)/perC), a = s*GA;
+  nx[i] = c.px + rad*Math.cos(a); ny[i] = c.py + rad*Math.sin(a);
+  nr[i] = Math.max(0.5, Math.min(c.r*0.2, c.r*0.55*Math.sqrt(D.x[i]/Math.max(c.x,1))));
+}
+const qt = d3.quadtree().x(i => nx[i]).y(i => ny[i]).addAll(d3.range(N));
+const bbox = (() => { let a=1e9,b=1e9,c=-1e9,d=-1e9;
+  C.forEach(k => { a=Math.min(a,k.px-k.r); b=Math.min(b,k.py-k.r-10); c=Math.max(c,k.px+k.r); d=Math.max(d,k.py+k.r); });
+  return [a,b,c,d]; })();
+const linkMax = D.links.length ? D.links[0][2] : 1;
+
+// ---------- Zustand ----------
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), stage = document.getElementById("stage");
+let W=0, H=0, dpr=1, tf = d3.zoomIdentity, userMoved = false;
+let betOpen = false, cur = null, T = 0, anim = null, hoverNode = -1, hoverCountry = -1, rollNo = 0;
+const relT = p => Math.max(0, Math.min(1, Math.log10(Math.max(p,1e-6)/0.01)/3));
+const impact = d3.interpolateRgbBasis(["#ffd98a","#f4a000","#a3350f"]);
+const STC = ["#087da4","#00a4d6","#7fcde6"];
+const STEPS = EN ? [
+  ["Direct buyers","importing countries of the good, industries by sector average"],
+  ["Buyers' customers","second tier of the supply chain"],
+  ["Third tier","the customers of those customers"],
+  ["Full picture","all further tiers, total per country"]
+] : [
+  ["Direkte Abnehmer","Abnehmerländer des Guts, Branchen nach Sektordurchschnitt"],
+  ["Kunden der Abnehmer","zweite Stufe der Lieferkette"],
+  ["Dritte Stufe","die Kunden dieser Kunden"],
+  ["Gesamtbild","alle weiteren Stufen, Summe je Land"]
+];
+
+function fitTransform(){
+  const bw = bbox[2]-bbox[0], bh = bbox[3]-bbox[1];
+  const pad = 58, k = Math.min(W/bw, (H-pad)/bh)*0.96;   // unten Platz für die Legende
+  return d3.zoomIdentity.translate(W/2 - k*(bbox[0]+bw/2), (H-pad)/2 - k*(bbox[1]+bh/2)).scale(k);
+}
+const narrow = matchMedia("(max-width: 900px)");
+const zoom = d3.zoom().scaleExtent([0.05, 60])
+  .filter(e => (!e.ctrlKey || e.type === "wheel") && !e.button && !(narrow.matches && e.touches && e.touches.length < 2)).on("zoom", e => { tf = e.transform; if (e.sourceEvent) userMoved = true; draw(); });
+const sel = d3.select(cv).call(zoom).on("dblclick.zoom", null);
+
+function resize(){
+  dpr = Math.min(window.devicePixelRatio||1, 2);
+  W = stage.clientWidth; H = stage.clientHeight;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  const f = fitTransform();
+  zoom.scaleExtent([f.k*0.6, f.k*45]);
+  if (!userMoved) sel.call(zoom.transform, f); else draw();
+}
+new ResizeObserver(resize).observe(stage);
+
+document.getElementById("zin").onclick = () => { userMoved = true; sel.transition().duration(reduced?0:200).call(zoom.scaleBy, 1.5); };
+document.getElementById("zout").onclick = () => { userMoved = true; sel.transition().duration(reduced?0:200).call(zoom.scaleBy, 1/1.5); };
+document.getElementById("zfit").onclick = () => { userMoved = false; sel.transition().duration(reduced?0:300).call(zoom.transform, fitTransform()); };
+
+// ---------- Zeichnen ----------
+function curve(a, b, p){
+  const x1=nx[a], y1=ny[a], x2=nx[b], y2=ny[b], dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
+  const cx=(x1+x2)/2 - dy*0.18, cy=(y1+y2)/2 + dx*0.18;
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.quadraticCurveTo(cx,cy,x2,y2);
+  if (p < 1){ const L = len*1.12; ctx.setLineDash([L*p, L*2]); } else ctx.setLineDash([]);
+  ctx.stroke();
+}
+
+function draw(){
+  const k = tf.k;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  ctx.translate(tf.x, tf.y); ctx.scale(k,k);
+  const active = !!cur, srcC = cur ? D.nc[cur.src] : -1;
+
+  // Hintergrundnetz zwischen Ländern
+  ctx.lineCap = "round";
+  for (const [a,b,v] of D.links){
+    const w = v/linkMax;
+    ctx.strokeStyle = "rgba(83,103,114,"+(active?0.05:0.08+0.22*w)+")";
+    ctx.lineWidth = (0.5+3.5*Math.sqrt(w))/k;
+    ctx.beginPath(); ctx.moveTo(C[a].px,C[a].py); ctx.lineTo(C[b].px,C[b].py); ctx.stroke();
+  }
+  // Länderscheiben
+  for (let i=0;i<C.length;i++){
+    const c = C[i];
+    ctx.beginPath(); ctx.arc(c.px,c.py,c.r,0,6.2832);
+    ctx.fillStyle = i===srcC ? "rgba(244,160,0,0.16)" : "rgba(8,125,164,0.035)"; ctx.fill();
+    ctx.lineWidth = (i===srcC?2.6:i===hoverCountry?1.8:0.8)/k;
+    ctx.strokeStyle = i===srcC ? "#f4a000" : i===hoverCountry ? "#172d38" : "#c9d8de"; ctx.stroke();
+  }
+  // Branchenpunkte
+  ctx.globalAlpha = active ? 0.2 : 0.75;
+  for (let i=0;i<N;i++){
+    ctx.fillStyle = S[D.ns[i]].color;
+    ctx.beginPath(); ctx.arc(nx[i],ny[i],nr[i],0,6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (active){
+    // Länderringe im Gesamtbild
+    const ca = Math.max(0, Math.min(1, T-3));
+    if (ca > 0){
+      for (let i=0;i<C.length;i++){
+        const v = cur.ct[i]; if (v <= 0) continue;
+        const p = 100*v/Math.max(C[i].x,1), t = relT(p); if (t <= 0) continue;
+        ctx.globalAlpha = ca*(0.35+0.65*t);
+        ctx.strokeStyle = impact(t); ctx.lineWidth = (1.2+4.5*t)/k;
+        ctx.beginPath(); ctx.arc(C[i].px,C[i].py,C[i].r+2.5/k+1.5,0,6.2832); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Kanten je Stufe
+    for (let s=0;s<3;s++){
+      const p = Math.max(0, Math.min(1, T-s)); if (p <= 0) continue;
+      const E = cur.edges[s], vmax = E.length ? E[0][2] : 1, focus = Math.ceil(T) === s+1 || T >= 4;
+      ctx.strokeStyle = STC[s]; ctx.globalAlpha = focus ? 0.85 : 0.3;
+      for (const [a,b,v] of E){ ctx.lineWidth = (0.7+3.6*Math.sqrt(v/vmax))/k; curve(a,b,p); }
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // betroffene Branchen
+    const dmax = cur.nodes[0][1];
+    for (const [i,dx,rel,hop] of cur.nodes){
+      const a = Math.max(0, Math.min(1, (T-(hop-1))*1.7-0.7)); if (a <= 0) continue;
+      const r = Math.max(nr[i], (2.2+8*Math.sqrt(dx/dmax))/k);
+      ctx.globalAlpha = a; ctx.fillStyle = impact(relT(rel));
+      ctx.beginPath(); ctx.arc(nx[i],ny[i],r,0,6.2832); ctx.fill();
+      ctx.lineWidth = 0.8/k; ctx.strokeStyle = "#fff"; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // Auslöser
+    const s = cur.src, pulse = anim ? (performance.now()/600)%1 : 0;
+    ctx.fillStyle = "#172d38"; ctx.beginPath(); ctx.arc(nx[s],ny[s],Math.max(nr[s],5/k),0,6.2832); ctx.fill();
+    ctx.strokeStyle = "#172d38"; ctx.lineWidth = 2/k;
+    ctx.globalAlpha = anim ? 1-pulse : 0.9;
+    ctx.beginPath(); ctx.arc(nx[s],ny[s],(9+(anim?16*pulse:3))/k,0,6.2832); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (hoverNode >= 0){
+    ctx.strokeStyle = "#172d38"; ctx.lineWidth = 1.5/k;
+    ctx.beginPath(); ctx.arc(nx[hoverNode],ny[hoverNode],Math.max(nr[hoverNode],4/k)+2/k,0,6.2832); ctx.stroke();
+  }
+  // Beschriftung
+  ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  for (let i=0;i<C.length;i++){
+    const c = C[i], rs = c.r*k; if (i === srcC || (rs < 9 && i !== hoverCountry)) continue;
+    const full = rs > 46, fs = Math.max(10, Math.min(15, rs*0.36))/k;
+    ctx.font = "600 "+fs+"px system-ui,sans-serif";
+    ctx.fillStyle = active && !betOpen && cur.ct[i] <= 0 ? "rgba(83,103,114,0.65)" : "#172d38";
+    ctx.fillText(full ? c.name : c.iso, c.px, c.py - c.r - 3/k);
+  }
+  if (srcC >= 0){   // Lieferland immer ausgeschrieben und hervorgehoben
+    const c = C[srcC];
+    ctx.font = "700 "+(15/k)+"px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.lineWidth = 4/k; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff"; ctx.fillStyle = "#172d38";
+    ctx.strokeText(c.name, c.px, c.py - c.r - 5/k); ctx.fillText(c.name, c.px, c.py - c.r - 5/k);
+  }
+  if (active && k*14 > 30){
+    ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = (10.5/k)+"px system-ui,sans-serif";
+    ctx.fillStyle = "#172d38";
+    for (const [i,,,hop] of cur.nodes.slice(0,30)){
+      if (T < hop-0.3 || C[D.nc[i]].r*k < 60) continue;
+      ctx.fillText(S[D.ns[i]].name, nx[i]+ (nr[i]+4/k), ny[i]);
+    }
+  }
+}
+
+// ---------- Szenario abspielen ----------
+function stop(){ if (anim){ cancelAnimationFrame(anim); anim = null; } }
+function play(){
+  stop();
+  if (reduced){ T = 4; syncSteps(); draw(); return; }
+  T = 0; let last = performance.now();
+  const tick = now => {
+    T = Math.min(4, T + (now-last)/1600); last = now;
+    syncSteps();
+    if (T >= 4){ anim = null; draw(); return; }
+    anim = requestAnimationFrame(tick); draw();
+  };
+  anim = requestAnimationFrame(tick);
+}
+function setStage(s){ stop(); T = s; syncSteps(); draw(); }
+function syncSteps(){
+  const s = Math.max(1, Math.ceil(T));
+  document.querySelectorAll(".step").forEach((b,i) => b.setAttribute("aria-current", String(i+1 === s)));
+}
+
+function label(i){ const c = C[D.nc[i]]; return c.flag+" "+esc(c.name)+" · "+esc(S[D.ns[i]].name); }
+
+function leadHtml(sc){
+  const c = C[D.nc[sc.src]];
+  return '<p class="lead">'+c.flag+' <b>'+esc(c.name)+'</b>'+t(' liefert ',' supplies ')+nf1.format(sc.share)+PC+t(' des Welthandels mit diesem Gut (',' of world trade in this good (')+usd(sc.world)+'). '+
+    t('Annahme: Die Hälfte dieser Exporte fällt ein Jahr lang aus (','Assumption: half of these exports are lost for one year (')+usd(sc.shock)+').</p>';
+}
+
+function show(sc, tip){
+  betOpen = false;
+  cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n]));
+  const g = register(sc, tip);
+  renderOut(sc, g);
+  const c = C[D.nc[sc.src]], de = C.findIndex(k => k.iso === "DEU");
+  document.getElementById("dicehint").textContent = t("Wurf "+rollNo+" · nochmal würfeln für den nächsten Fall","Roll "+rollNo+" · roll again for the next case");
+  const byC = C.map((k,i) => ({i, v:sc.ct[i], p:100*sc.ct[i]/Math.max(k.x,1)})).filter(o => o.v > 0).sort((a,b) => b.v-a.v).slice(0,5);
+  const cmax = byC.length ? byC[0].v : 1;
+  const byRel = sc.nodes.filter(n => D.x[n[0]] >= 200 && n[0] !== sc.src).sort((a,b) => b[2]-a[2]).slice(0,8);
+  const el = document.getElementById("panel");
+  el.innerHTML =
+    '<div class="hs">'+t('Wurf ','Roll ')+rollNo+' · HS '+esc(sc.hs)+' · '+esc(S[D.ns[sc.src]].name)+'</div>'+
+    '<h2>'+esc(sc.name)+'</h2>'+
+    leadHtml(sc)+
+    '<div class="kpis">'+
+      '<div class="kpi"><b>'+usd(sc.total).replace(" USD","")+'</b>'+'<span>'+t('Produktionsverlust weltweit (USD)','Output loss worldwide (USD)')+'</span>'+'</div>'+
+      '<div class="kpi"><b>'+usd(sc.eu).replace(" USD","")+'</b>'+'<span>'+t('davon EU-27','of which EU-27')+'</span>'+'</div>'+
+      '<div class="kpi"><b>'+usd(sc.ct[de]).replace(" USD","")+'</b>'+'<span>'+t('davon Deutschland','of which Germany')+'</span>'+'</div>'+
+    '</div>'+
+    '<p class="warn">'+t('Modellrechnung, nicht validiert. Obere Schranke ohne Ausweichlieferanten und Lager, keine Prognose.','Model calculation, not validated. Upper bound without alternative suppliers or inventories, not a forecast.')+'</p>'+
+    '<h3>'+t('Ausbreitung in Stufen','Propagation by tier')+'</h3><div class="steps">'+
+      STEPS.map((s,i) => '<button class="step" data-s="'+(i+1)+'" title="'+esc(s[1])+'"><span class="d" style="background:'+(STC[i]||"#f4a000")+'"></span><span>'+(i+1)+'. '+s[0]+'</span></button>').join("")+
+    '</div><p style="margin:8px 0 0"><button class="btn" id="replay">'+t('Erneut abspielen','Replay')+'</button></p>'+
+    '<h3>'+t('Am stärksten betroffene Länder','Most affected countries')+'</h3>'+
+    byC.map(o => '<div class="row" data-c="'+o.i+'"><span>'+C[o.i].flag+' '+esc(C[o.i].name)+'</span><span class="v">'+usd(o.v)+' <small>'+pct(o.p)+'</small></span><span class="m"><i style="width:'+(100*o.v/cmax).toFixed(1)+'%"></i></span></div>').join("")+
+    '<details><summary>'+t('Am stärksten betroffene Branchen','Most affected industries')+'</summary>'+
+    byRel.map(n => '<div class="row" data-n="'+n[0]+'"><span>'+label(n[0])+'</span><span class="v">'+pct(n[2])+'</span></div>').join("")+
+    '</details><details><summary>'+t('Zur Methode','About the method')+'</summary><p class="note" style="border-top:0;margin-top:4px">'+(EN ?
+      'PROVIDER research demonstrator. Model calculation on the Global Supply Chain Matrix (OECD ICIO 2025 and CEPII BACI, reference year 2022). '+
+      'Tier 1 distributes the shortfall across the actual importing countries of the good (trade data). Which industries are hit there follows the average of the supplying sector and is not product-specific; for consumer goods this is only a rough approximation. Further tiers follow the Ghosh calculation (supply side). '+
+      'No alternative suppliers, inventories or price responses, hence an upper bound. The figures are not validated and are not a forecast. '+
+      'The soya scenario here (half of all Brazilian exports) differs from the port of Santos scenario used elsewhere in PROVIDER and yields different figures. '+
+      'Selection: '+D.scen.length+' goods with at least '+nf0.format(D.meta.min_world_musd/1000)+' bn USD of world trade for which one country supplies at least '+nf0.format(D.meta.min_share*100)+'%.'
+    :
+      'PROVIDER, Forschungsdemonstrator. Modellrechnung auf der Globalen Lieferketten-Matrix (OECD ICIO 2025 und CEPII BACI, Bezugsjahr 2022). '+
+      'Stufe 1 verteilt den Ausfall auf die tatsächlichen Abnehmerländer des Guts (Handelsdaten). Welche Branchen dort betroffen sind, folgt dem Durchschnitt des Liefersektors und ist nicht produktscharf, bei Konsumgütern ist das nur eine grobe Näherung. Die weiteren Stufen folgen der Ghosh-Rechnung (Angebotsseite). '+
+      'Ohne Ausweichlieferanten, Lager und Preisreaktionen, deshalb eine obere Schranke. Die Werte sind nicht validiert und keine Prognose. '+
+      'Das Soja-Szenario hier (Hälfte aller brasilianischen Exporte) weicht vom Santos-Szenario an anderer Stelle in PROVIDER ab und liefert andere Zahlen. '+
+      'Auswahl: '+D.scen.length+' Güter mit mindestens '+nf0.format(D.meta.min_world_musd/1000)+' Mrd. USD Welthandel, bei denen ein Land mindestens '+nf0.format(D.meta.min_share*100)+' % liefert.'
+    )+'</p></details>';
+  el.querySelectorAll(".step").forEach(b => b.onclick = () => setStage(+b.dataset.s));
+  document.getElementById("replay").onclick = play;
+  el.querySelectorAll(".row[data-c]").forEach(r => { r.onmouseenter = () => { hoverCountry = +r.dataset.c; draw(); }; r.onmouseleave = () => { hoverCountry = -1; draw(); }; });
+  el.querySelectorAll(".row[data-n]").forEach(r => { r.onmouseenter = () => { hoverNode = +r.dataset.n; draw(); }; r.onmouseleave = () => { hoverNode = -1; draw(); }; });
+  el.parentNode.scrollTop = 0;
+  history.replaceState(null, "", "#hs="+sc.hs);
+  play();
+}
+
+// ---------- Spiel: Seltenheitsstufen, Album, Aufträge, Tipp vor der Auflösung ----------
+const ROWI = C.findIndex(k => k.iso === "ROW"), DE = C.findIndex(k => k.iso === "DEU"), CN = C.findIndex(k => k.iso === "CHN"), US = C.findIndex(k => k.iso === "USA");
+const quant = (arr, p) => { const a = arr.slice().sort((x,y) => x-y); return a[Math.floor(p*(a.length-1))]; };
+D.scen.forEach(s => {
+  s.depth = 1 - s.direct/s.total;                       // Anteil des Verlusts ab Stufe 2
+  s.top = d3.range(C.length).filter(i => i !== ROWI).sort((x, y) => s.ct[y] - s.ct[x])[0];   // am stärksten betroffenes Land (absolut, ohne Rest der Welt)
+  s.sc = D.nc[s.src];
+  s.deDirect = s.edges[0].some(e => D.nc[e[1]] === DE);
+  s.agrar = ["A01","A02","A03","C10T12"].includes(S[D.ns[s.src]].code);
+});
+const QD = [0.5, 0.8, 0.95].map(p => quant(D.scen.map(s => s.depth), p)), QT = quant(D.scen.map(s => s.total), 0.9);
+D.scen.forEach(s => { s.tier = 1 + QD.filter(v => s.depth >= v).length; });
+const TIERS = [null,
+  {n:t("Bleibt lokal","Stays local"), c:"#536772", p:1}, {n:t("Zieht Kreise","Ripples out"), c:"#00a4d6", p:2},
+  {n:t("Kettenreaktion","Chain reaction"), c:"#f4a000", p:4}, {n:t("Weltweite Kettenreaktion","Global chain reaction"), c:"#a3350f", p:8}];
+const byHs = new Map(D.scen.map(s => [s.hs, s]));
+const distinct = (a, f) => new Set(a.map(f)).size;
+const cnt = (a, f) => a.filter(f).length;
+const MISSIONS = [
+  {id:"eu",    n:1,  t:t("Finde ein Gut, dessen Ausfall die EU-27 stärker trifft als China","Find a good whose shortfall hits the EU-27 harder than China"), f:a => cnt(a, s => s.eu > s.ct[CN])},
+  {id:"k1",    n:1,  t:t("Finde eine Kettenreaktion","Find a chain reaction"), f:a => cnt(a, s => s.tier >= 3)},
+  {id:"de",    n:1,  t:t("Finde ein Gut, dessen Ausfall Deutschland mehr als 100 Mio. USD kostet","Find a good whose shortfall costs Germany more than 100 m USD"), f:a => cnt(a, s => s.ct[DE] >= 100)},
+  {id:"top",   n:3,  t:t("Finde drei Güter, bei denen weder China noch die USA am stärksten betroffen sind","Find three goods where neither China nor the USA is hit hardest"), f:a => cnt(a, s => s.top !== CN && s.top !== US)},
+  {id:"l10",   n:10, t:t("Entdecke Güter aus zehn verschiedenen Lieferländern","Discover goods from ten different supplier countries"), f:a => distinct(a, s => s.sc)},
+  {id:"gross", n:1,  t:t("Finde eine Störung mit mehr als "+usd(QT)+" Verlust weltweit","Find a disruption with more than "+usd(QT)+" of losses worldwide"), f:a => cnt(a, s => s.total > QT)},
+  {id:"agrar", n:1,  t:t("Finde ein Agrar- oder Lebensmittelgut, das mindestens Kreise zieht","Find an agricultural or food product that at least ripples out"), f:a => cnt(a, s => s.agrar && s.tier >= 2)},
+  {id:"k3",    n:3,  t:t("Finde Kettenreaktionen aus drei verschiedenen Lieferländern","Find chain reactions from three different supplier countries"), f:a => distinct(a.filter(s => s.tier >= 3), s => s.sc)},
+  {id:"tipp",  n:3,  t:t("Tippe dreimal in Folge das am stärksten betroffene Land richtig","Guess the hardest-hit country correctly three times in a row"), f:() => st.best},
+  {id:"dei",   n:1,  t:t("Finde ein Gut, das Deutschland mehr als 100 Mio. USD kostet, obwohl Deutschland nicht zu den großen direkten Abnehmern zählt","Find a good that costs Germany more than 100 m USD although Germany is not among the major direct buyers"), f:a => cnt(a, s => s.ct[DE] >= 100 && !s.deDirect && s.sc !== DE)},
+  {id:"k4",    n:1,  t:t("Finde eine weltweite Kettenreaktion","Find a global chain reaction"), f:a => cnt(a, s => s.tier === 4)},
+  {id:"s50",   n:50, t:t("Entdecke 50 Güter","Discover 50 goods"), f:a => a.length}
+];
+const KEY = "glm-wuerfel-v1";
+let st = {seen:[], bet:0, streak:0, best:0, on:true};
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+if (!Array.isArray(st.seen)) st.seen = [];
+st.seen = st.seen.filter(h => byHs.has(h));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const seenSc = () => st.seen.map(h => byHs.get(h));
+const doneIds = () => { const a = seenSc(); return MISSIONS.filter(m => m.f(a) >= m.n).map(m => m.id); };
+const points = () => seenSc().reduce((p, s) => p + TIERS[s.tier].p, 0) + 5*doneIds().length + st.bet;
+
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = "none"; }, 4200);
+}
+
+function register(sc, tip){
+  const before = new Set(doneIds()), isNew = !st.seen.includes(sc.hs);
+  let res = null;
+  if (tip){
+    const okC = tip.c === sc.top, okK = tip.k === (sc.tier >= 3), pts = (okC ? 2 : 0) + (okK ? 1 : 0);
+    if (okC){ st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
+    st.bet += pts; res = {okC, okK, pts};
+  }
+  if (isNew) st.seen.push(sc.hs);
+  save();
+  const a = seenSc(), newly = MISSIONS.filter(m => !before.has(m.id) && m.f(a) >= m.n);
+  if (newly.length) toast(t("Auftrag erfüllt: ","Mission complete: ")+newly[0].t+t(" (+5 Punkte)"," (+5 points)"));
+  else if (isNew && sc.tier >= 3) toast(TIERS[sc.tier].n+t(" entdeckt"," discovered"));
+  renderGame();
+  return {isNew, res};
+}
+
+function renderGame(){
+  const a = seenSc(), done = new Set(doneIds()), open = MISSIONS.filter(m => !done.has(m.id)).slice(0, 3);
+  const best = a.slice().sort((x, y) => y.depth - x.depth).slice(0, 5);
+  const el = document.getElementById("game");
+  const m1 = open[0];
+  el.innerHTML =
+    '<div class="gline"><b>'+a.length+'</b>'+t(' von ',' of ')+D.scen.length+t(' entdeckt',' discovered')+' · <b>'+points()+'</b>'+t(' Punkte',' points')+' · <b>'+st.streak+'</b>'+t(' Tipps in Folge',' correct in a row')+'</div>'+
+    '<div class="prog"><i style="width:'+(100*a.length/D.scen.length).toFixed(1)+'%"></i></div>'+
+    (m1 ? '<div class="mis1"><span><b>'+t('Auftrag:','Mission:')+'</b> '+esc(m1.t)+'</span><span class="v">'+Math.min(m1.f(a), m1.n)+'/'+m1.n+'</span></div>' : '<div class="mis1"><span>'+t('Alle Aufträge erfüllt.','All missions complete.')+'</span><span></span></div>')+
+    '<details'+(el.querySelector("details[open]") ? ' open' : '')+'><summary>'+t('Aufträge und Funde (','Missions and finds (')+done.size+t(' von ',' of ')+MISSIONS.length+t(' erfüllt)',' complete)')+'</summary>'+
+      open.slice(1).map(m => '<div class="mis"><span>'+esc(m.t)+'</span><span class="v">'+Math.min(m.f(a), m.n)+'/'+m.n+'</span></div>').join("")+
+      '<label class="tog"><input type="checkbox" id="beton"'+(st.on ? ' checked' : '')+'> '+t('Vor der Auflösung tippen','Guess before the reveal')+'</label>'+
+      '<h3>'+t('Entdeckt nach Stufe','Discovered by level')+'</h3>'+
+      [4,3,2,1].map(tt => '<div class="tc"><span class="dot" style="background:'+TIERS[tt].c+'"></span><span>'+TIERS[tt].n+': '+cnt(a, s => s.tier === tt)+t(' von ',' of ')+cnt(D.scen, s => s.tier === tt)+'</span></div>').join("")+
+      (best.length ? '<h3>'+t('Tiefste Kaskaden','Deepest cascades')+'</h3>'+best.map(s => '<button class="find" data-hs="'+s.hs+'"><span class="dot" style="background:'+TIERS[s.tier].c+'"></span><span>'+esc(s.name)+'</span><span class="v">'+nf0.format(s.depth*100)+PC+'</span></button>').join("") : '')+
+      '<p style="margin:10px 0 0"><button class="btn" id="reset">'+t('Spielstand löschen','Reset progress')+'</button></p>'+
+    '</details>';
+  document.getElementById("beton").onchange = e => { st.on = e.target.checked; save(); };
+  el.querySelectorAll(".find").forEach(b => b.onclick = () => { if (!dice.disabled) show(byHs.get(b.dataset.hs)); });
+  document.getElementById("reset").onclick = () => {
+    if (!confirm(t("Spielstand mit allen entdeckten Gütern und Punkten löschen?","Delete your progress with all discovered goods and points?"))) return;
+    st = {seen:[], bet:0, streak:0, best:0, on:st.on}; save(); bag = []; renderGame();
+  };
+}
+
+function caseHtml(sc){
+  const c = C[D.nc[sc.src]];
+  return '<div class="case"><span class="fl" aria-hidden="true">'+c.flag+'</span><div><div class="good">'+esc(sc.name)+'</div>'+
+    '<div class="from">'+t('fällt aus in ','shortfall in ')+'<b>'+esc(c.name)+'</b><span> · '+nf0.format(sc.share)+PC+t(' des Welthandels',' of world trade')+'</span></div></div></div>';
+}
+
+function renderOut(sc, g){   // Ergebniszeile unter dem Würfel
+  const tier = TIERS[sc.tier], bar = document.getElementById("bet");
+  bar.hidden = false;
+  bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<div class="out"><span class="chip" style="background:'+tier.c+'">'+tier.n+'</span>'+
+    '<span>'+nf0.format(sc.depth*100)+PC+t(' des Verlusts entstehen erst ab Stufe 2.',' of the loss arises only from tier 2 onwards.')+'</span>'+
+    (g.isNew ? '<span class="chip new">'+t('neu entdeckt, +','newly discovered, +')+tier.p+'</span>' : '')+'</div>'+
+    (g.res ? '<div class="out" style="margin-top:6px"><span>'+(g.res.okC ? t('Land richtig getippt','Country guessed correctly') : t('Land falsch getippt, am stärksten betroffen: ','Wrong country, hardest hit: ')+C[sc.top].flag+' '+esc(C[sc.top].name))+'. '+
+      (g.res.okK ? t('Kettenreaktion richtig eingeschätzt','Chain reaction judged correctly') : t('Kettenreaktion falsch eingeschätzt','Chain reaction judged wrongly'))+'. <b>+'+g.res.pts+t(' Punkte',' points')+'</b></span></div>' : '')+'</div>';
+}
+
+function ask(sc){
+  stop(); cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n])); betOpen = true; T = 0; draw();
+  const c = C[sc.sc], tip = {c:null, k:null};
+  document.getElementById("dicehint").textContent = t("Wurf "+rollNo+": erst tippen, dann auflösen","Roll "+rollNo+": guess first, then reveal");
+  const order = d3.range(C.length).filter(i => sc.ct[i] > 0 && i !== ROWI).sort((x, y) => sc.ct[y] - sc.ct[x]);
+  const extra = order[3 + Math.floor(Math.random()*Math.max(1, Math.min(6, order.length-3)))];
+  const opts = d3.shuffle([order[0], order[1], order[2], extra].filter(i => i !== undefined));
+  const bar = document.getElementById("bet");
+  bar.hidden = false;
+  bar.innerHTML = '<div class="in">'+caseHtml(sc)+
+    '<p class="q">'+t('Welches Land trifft der Ausfall am stärksten?','Which country is hit hardest by the shortfall?')+'<small>'+t('2 Punkte','2 points')+'</small></p>'+
+    '<div class="opts" data-q="c">'+opts.map(i => '<button class="btn" data-v="'+i+'">'+C[i].flag+' '+esc(C[i].name)+'</button>').join("")+'</div>'+
+    '<p class="q">'+t('Wird daraus eine Kettenreaktion?','Will this become a chain reaction?')+'<small>'+t('gilt für jedes fünfte Gut, 1 Punkt','true for one good in five, 1 point')+'</small></p>'+
+    '<div class="opts" data-q="k"><button class="btn" data-v="1">'+t('Ja','Yes')+'</button><button class="btn" data-v="0">'+t('Nein','No')+'</button></div>'+
+    '<div class="go"><button class="btn pri" id="reveal" disabled>'+t('Auflösen','Reveal')+'</button><button class="btn" id="skip">'+t('Ohne Tipp auflösen','Reveal without guessing')+'</button></div></div>';
+  bar.querySelectorAll(".opts .btn").forEach(b => b.onclick = () => {
+    const qk = b.parentNode.dataset.q;
+    b.parentNode.querySelectorAll(".btn").forEach(x => x.classList.toggle("sel", x === b));
+    if (qk === "c") tip.c = +b.dataset.v; else tip.k = b.dataset.v === "1";
+    document.getElementById("reveal").disabled = tip.c === null || tip.k === null;
+  });
+  document.getElementById("reveal").onclick = () => show(sc, tip);
+  document.getElementById("skip").onclick = () => show(sc);
+  const el = document.getElementById("panel");
+  el.innerHTML = '<div class="hs">'+t('Wurf ','Roll ')+rollNo+' · HS '+esc(sc.hs)+' · '+esc(S[D.ns[sc.src]].name)+'</div><h2>'+esc(sc.name)+'</h2>'+leadHtml(sc)+
+    '<p class="empty" style="margin-top:12px">'+t('Der markierte Punkt im Graphen ist das Lieferland. Die Auswertung erscheint hier nach der Auflösung.','The highlighted dot in the graph is the supplier country. The analysis appears here after the reveal.')+'</p>';
+}
+
+// ---------- Würfel ----------
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const cube = document.getElementById("cube"), dice = document.getElementById("dice");
+for (let f=1;f<=6;f++){
+  const d = document.createElement("div"); d.className = "face f"+f;
+  for (let i=0;i<9;i++){ const p = document.createElement("i"); if (PIPS[f].includes(i)) p.className = "on"; d.appendChild(p); }
+  cube.appendChild(d);
+}
+const FACE = {1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
+let turnsX = 0, turnsY = 0, bag = [];
+function nextScenario(){
+  if (!bag.length){   // erst die noch nicht entdeckten Güter
+    const un = d3.range(D.scen.length).filter(i => !st.seen.includes(D.scen[i].hs));
+    bag = d3.shuffle(un.length ? un : d3.range(D.scen.length));
+  }
+  let i = bag.pop();
+  if (cur && D.scen[i] === cur && bag.length) i = bag.pop();
+  return D.scen[i];
+}
+function roll(){
+  if (dice.disabled) return;
+  const sc = nextScenario(), f = 1+Math.floor(Math.random()*6);
+  rollNo++;
+  turnsX += 2; turnsY += 2;
+  cube.style.transform = "rotateX("+(FACE[f][0]+360*turnsX-14)+"deg) rotateY("+(FACE[f][1]+360*turnsY+18)+"deg)";
+  const next = st.on ? ask : show;
+  if (reduced){ next(sc); return; }
+  dice.disabled = true;
+  document.getElementById("dicehint").textContent = t("Der Würfel rollt …","Rolling …");
+  setTimeout(() => { dice.disabled = false; next(sc); }, 1080);
+}
+dice.onclick = roll;
+
+// ---------- Hover ----------
+const tip = document.getElementById("tip");
+cv.addEventListener("pointermove", e => {
+  const r = cv.getBoundingClientRect(), mx = e.clientX-r.left, my = e.clientY-r.top;
+  const [wx,wy] = tf.invert([mx,my]);
+  const i = qt.find(wx, wy, 9/tf.k + 3);
+  let html = "";
+  if (i !== undefined){
+    hoverNode = i;
+    html = '<div class="n">'+label(i)+'</div><div>'+t('Produktion: ','Output: ')+usd(D.x[i])+'</div>';
+    if (cur && !betOpen){
+      const n = cur.map.get(i);
+      if (i === cur.src) html += '<div class="v">'+t('Auslöser: ','Trigger: ')+usd(cur.shock)+t(' Exportausfall',' of exports lost')+'</div>';
+      if (n) html += '<div class="v">'+t('Verlust: ','Loss: ')+usd(n[1])+' ('+pct(n[2])+')</div><div>'+t('erreicht vor allem in Stufe ','reached mainly in tier ')+n[3]+'</div>';
+      else if (i !== cur.src) html += '<div>'+t('nicht unter den am stärksten betroffenen Branchen','not among the most affected industries')+'</div>';
+    }
+  } else {
+    hoverNode = -1;
+    const ci = C.findIndex(c => Math.hypot(c.px-wx, c.py-wy) <= c.r);
+    if (ci >= 0){
+      html = '<div class="n">'+C[ci].flag+' '+esc(C[ci].name)+'</div><div>'+t('Produktion: ','Output: ')+usd(C[ci].x)+'</div>';
+      if (cur && !betOpen && cur.ct[ci] > 0) html += '<div class="v">'+t('Verlust gesamt: ','Total loss: ')+usd(cur.ct[ci])+' ('+pct(100*cur.ct[ci]/Math.max(C[ci].x,1))+')</div>';
+    }
+  }
+  if (html){ tip.innerHTML = html; tip.style.display = "block";
+    tip.style.left = Math.min(mx+14, W-280)+"px"; tip.style.top = Math.min(my+14, H-90)+"px"; }
+  else tip.style.display = "none";
+  if (!anim) draw();
+});
+cv.addEventListener("pointerleave", () => { hoverNode = -1; tip.style.display = "none"; if (!anim) draw(); });
+
+// ---------- Start ----------
+document.getElementById("panel").innerHTML = EN ?
+  '<h2>How it works</h2>'+
+  '<p class="empty">The graph shows '+C.length+' economies with '+S.length+' industries each. Every dot is an industry in a country, the colour indicates the industry group, and the lines mark the strongest supply links between countries.</p>'+
+  '<p class="empty">Pressing the dice picks one of '+D.scen.length+' traded goods at random. The page then plays through what happens when the main supplier country delivers only half: first at the direct buyers, then at their customers.</p>'+
+  '<p class="empty">Each roll is rated by how far the disruption reaches beyond the direct buyers, from “Stays local” to “Global chain reaction”. Discovered goods, points and missions are stored in this browser.</p>'+
+  '<p class="empty">Zoom with the mouse wheel or two fingers, drag to pan. The view never moves on its own.</p>'
+:
+  '<h2>So funktioniert es</h2>'+
+  '<p class="empty">Der Graph zeigt '+C.length+' Volkswirtschaften mit je '+S.length+' Branchen. Jeder Punkt ist eine Branche in einem Land, die Farbe steht für die Branchengruppe, die Linien für die stärksten Lieferbeziehungen zwischen den Ländern.</p>'+
+  '<p class="empty">Ein Druck auf den Würfel wählt zufällig eines von '+D.scen.length+' Handelsgütern. Die Seite spielt dann durch, was geschieht, wenn das wichtigste Lieferland nur noch die Hälfte liefert: erst bei den direkten Abnehmern, dann bei deren Kunden.</p>'+
+  '<p class="empty">Jeder Wurf wird danach eingestuft, wie weit die Störung über die direkten Abnehmer hinausreicht: von „Bleibt lokal“ bis „Weltweite Kettenreaktion“. Entdeckte Güter, Punkte und Aufträge bleiben in diesem Browser gespeichert.</p>'+
+  '<p class="empty">Zoomen mit Mausrad oder Fingern, verschieben durch Ziehen. Die Ansicht bewegt sich nie von selbst.</p>';
+document.querySelector("#foot .src").textContent = t("PROVIDER · Modellrechnung auf OECD ICIO 2025 (Jahr 2022) und CEPII BACI HS07 (Licence Ouverte 2.0) · obere Schranke, nicht validiert, keine Prognose","PROVIDER · model calculation on OECD ICIO 2025 (year 2022) and CEPII BACI HS07 (Licence Ouverte 2.0) · upper bound, not validated, not a forecast");
+document.querySelector("#foot .fund").textContent = t("Gefördert vom BMFTR, Förderkennzeichen 13N17701","Funded by the BMFTR, grant number 13N17701");
+document.getElementById("f-imp").textContent = t("Impressum","Legal notice");
+document.getElementById("f-ds").textContent = t("Datenschutz","Privacy");
+// feste Texte der Seite und Sprachumschalter
+if (EN){
+  document.title = "Supply Chain Dice · GLM";
+  document.querySelector(".brand h1").textContent = "Supply Chain Dice";
+  document.querySelector(".brand p").textContent = "What happens when the main supplier of a traded good fails? Research demonstrator, model calculation.";
+  dice.setAttribute("aria-label", "Roll the dice: play through a new scenario"); dice.title = "Roll";
+  document.getElementById("dicehint").textContent = "Press the dice to start a scenario";
+  document.getElementById("zin").setAttribute("aria-label", "Zoom in");
+  document.getElementById("zout").setAttribute("aria-label", "Zoom out");
+  document.getElementById("zfit").textContent = "Whole graph";
+  document.getElementById("hint2").textContent = "Two fingers: zoom and pan";
+  document.getElementById("legend").firstChild.textContent = "Output loss per industry";
+  document.querySelectorAll("#legend .sc span").forEach((e, i) => { e.textContent = ["0.01%", "0.3%", "10%"][i]; });
+}
+{
+  const u = new URL(location.href); u.searchParams.set("lang", EN ? "de" : "en");
+  const a = document.getElementById("langsw"); a.href = u.pathname + u.search; a.textContent = EN ? "Deutsch" : "English";
+  a.onclick = e => { e.preventDefault(); location.href = u.pathname + u.search + location.hash; };
+}
+renderGame();
+resize();
+const m = /hs=(\d{6})/.exec(location.hash);
+if (m){ const sc = D.scen.find(s => s.hs === m[1]); if (sc){ rollNo = 1; show(sc); } }
+window.__wuerfel = {roll, get state(){ return {hs: cur && cur.hs, T, k: tf.k, x: tf.x, y: tf.y, betOpen, seen: st.seen.length, points: points(), tier: cur && cur.tier}; }};
+})();
+</script>
+</body>
+</html>

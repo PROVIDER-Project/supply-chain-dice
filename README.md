@@ -1,0 +1,95 @@
+# Supply Chain Dice
+
+A small browser game on global supply chains. Roll the dice, get a traded good
+and its main supplier country, guess which country is hit hardest when half of
+those exports are lost, and watch the disruption spread through a graph of
+81 economies and 50 industries.
+
+Built in the BMFTR joint research project [PROVIDER](https://projekt-provider.de/)
+on top of the GLM (Globale Lieferketten-Matrix), a product-level input-output
+matrix derived from OECD ICIO and CEPII BACI.
+
+**Status: model calculation, not validated.** All figures are upper bounds of a
+simple propagation model. They are not forecasts and must not be cited.
+
+## What it does
+
+- 379 scenarios, one per HS6 good with world trade of at least 2 bn USD and a
+  main supplier holding at least 25 % of it.
+- Each scenario removes half of the exports of that good from its main supplier.
+- The graph shows all countries and industries at once, zoomable, without
+  automatic camera moves. The disruption is played in three tiers.
+- Game layer: a guess before the reveal, rarity levels by cascade depth, an
+  album of collected cases and a set of tasks. Progress is stored in the
+  browser only (`localStorage`, key `glm-wuerfel-v1`). No tracking, no cookies,
+  no external requests.
+- Interface in English and German (`?lang=de`, `?lang=en`). A single case can
+  be linked with `#hs=<HS6 code>`, for example `#hs=120100`.
+
+## Run
+
+The page is static: `index.html`, `data.js`, `vendor/d3/` and the logo.
+
+```bash
+python3 -m http.server 8890
+# open http://localhost:8890
+```
+
+`data.js` is **not part of this repository** (see Data). Without it the page
+shows a notice and does not start.
+
+## Data
+
+`data.js` holds precomputed scenario results derived from the OECD Inter-Country
+Input-Output Tables (edition 2025, year 2022) and CEPII BACI HS07 (version
+202601). The OECD terms do not clearly cover redistribution of derived matrices,
+so the file is generated locally and kept out of version control.
+
+To build it you need a GLM working directory containing
+
+- `data/processed/A_matrix.npy`, `x_vector.npy`, `sector_labels.txt`
+- `data/processed/product_shares_2022.parquet`
+- `data/raw/BACI_HS07_V202601/product_codes_HS07_V202601.csv`
+
+```bash
+python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+GLM_ROOT=/path/to/glm .venv/bin/python tools/export_data.py
+```
+
+The GLM pipeline itself is not public yet. Project partners can obtain the
+inputs from the consortium.
+
+## Method
+
+1. **Scenario.** For HS6 good *k* with main supplier country *i*, half of the
+   exports are lost (`SEVERITY = 0.5`).
+2. **Tier 1.** The loss is distributed over the buyers using product trade
+   shares: flow of *k* from (*i*, sector *s*) to (*j*, sector *t*)
+   = `A[is, jt] * x[jt] * product_share(i, j, k)`. The split is product-specific
+   across buyer countries; across buying industries it follows the sector
+   average. Tier 1 is capped at the export loss.
+3. **Further tiers.** Supply-side propagation with the Ghosh model
+   (`B = A * x[None, :] / x[:, None]`, `G = inv(I - B)`).
+4. **Rarity.** Cascade depth `1 - direct / total`, levels at the 50 %, 80 % and
+   95 % quantiles of all scenarios.
+
+Limits: no rerouting, no inventories, no alternative suppliers, no prices. The
+matrix stays at sector resolution (4,050 nodes); goods only shape the scenario
+definition. Results for small economies and re-export hubs can look odd.
+
+## Files
+
+```
+index.html             the whole app (Canvas 2D, d3-zoom, d3-force), no build step
+vendor/d3/             d3 7 (ISC), bundled locally
+tools/export_data.py   builds data.js from the GLM
+tools/glm_names.py     country and sector labels, groups and colours
+tools/hs_namen_*.json  short product names, German and English (machine-drafted, reviewed once)
+```
+
+## Licence
+
+Code: [MIT](LICENSE) © 2026 PROVIDER Consortium. Third-party components and
+data sources: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
+Funded by the German Federal Ministry of Research, Technology and Space (BMFTR).
