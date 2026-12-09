@@ -578,7 +578,7 @@ function renderOut(sc, g){   // Ergebniszeile unter dem Würfel
   bar.hidden = false;
   bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<div class="out"><span class="chip" style="background:'+tier.c+'">'+tier.n+'</span>'+
     '<span>'+nf0.format(sc.depth*100)+PC+t(' des Verlusts entstehen erst ab Stufe 2.',' of the loss arises only from tier 2 onwards.')+'</span>'+
-    (g.isNew ? '<span class="chip new">'+t('neu entdeckt, +','newly discovered, +')+tier.p+'</span>' : '')+'</div>'+
+    (g.isNew ? '<span class="chip new">'+t('erstmals untersucht, +','examined for the first time, +')+tier.p+'</span>' : '')+'</div>'+
     (g.res ? '<div class="out" style="margin-top:6px"><span>'+(g.res.okC ? t('Land richtig eingeschätzt','Country estimated correctly') : t('Land falsch eingeschätzt, am stärksten betroffen: ','Wrong country, hardest hit: ')+C[sc.top].flag+' '+esc(C[sc.top].name))+'. '+
       (g.res.okK ? t('Kettenreaktion richtig eingeschätzt','Chain reaction judged correctly') : t('Kettenreaktion falsch eingeschätzt','Chain reaction judged wrongly'))+'. <b>+'+g.res.pts+t(' Punkte',' points')+'</b></span></div>' : '')+'</div>';
 }
