@@ -800,25 +800,38 @@ const unlock = () => { try { const ac = audio(); if (!ac) return; if (ac.state !
   const s0 = ac.createBufferSource(); s0.buffer = ac.createBuffer(1, 1, ac.sampleRate); s0.connect(ac.destination); s0.start(0); } catch (e) {} };
 ["pointerdown","touchend","keydown"].forEach(ev => window.addEventListener(ev, unlock, {once:true, passive:true}));
 window.__diceGraph = diceGraph;
-// Beide Einschätzungen richtig: Konfetti fällt von oben, dazu ein kurzer aufsteigender Dreiklang (Ton abschaltbar).
+// Beide Einschätzungen richtig: Konfetti fällt von oben, dazu eine kurze Fanfare (Ton abschaltbar).
 // Bei „Bewegung reduzieren“ entfällt das Konfetti.
+// Fanfare zum Konfetti, im Browser erzeugt: Blechklang aus zwei leicht verstimmten Sägezahnschwingungen hinter einem
+// Tiefpass, der beim Anblasen aufgeht. Auftakt aus vier kurzen Tönen, dann ein gehaltener Dur-Akkord;
+// bei einer Serie (level 2, 3) folgt ein zweiter, höherer Akkord.
+function fanfareGraph(ac, t0, level){
+  const out = ac.createGain(); out.gain.value = 0.16; out.connect(ac.destination);
+  const note = (f, at, len, vol) => {
+    const lp = ac.createBiquadFilter(), g = ac.createGain();
+    lp.type = "lowpass"; lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(500, at); lp.frequency.exponentialRampToValueAtTime(3200, at+0.05); lp.frequency.exponentialRampToValueAtTime(1500, at+len);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at+0.025);
+    g.gain.setValueAtTime(vol, at+Math.max(0.03, len-0.07)); g.gain.exponentialRampToValueAtTime(0.0001, at+len);
+    [-5, 5].forEach(det => { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, at); o.detune.setValueAtTime(det, at);
+      o.connect(lp); o.start(at); o.stop(at+len+0.03); });
+    lp.connect(g); g.connect(out);
+  };
+  const G4 = 392, C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, E6 = 1318.5;
+  [[G4, 0, 0.12], [G4, 0.13, 0.12], [G4, 0.26, 0.12], [C5, 0.39, 0.26], [E5, 0.67, 0.12]].forEach(n => note(n[0], t0+n[1], n[2], 0.9));
+  const hold = level >= 2 ? 0.45 : 0.85;
+  [C5, E5, G5].forEach(f => note(f, t0+0.81, hold, 0.6));
+  if (level >= 2) [E5, G5, C6].concat(level >= 3 ? [E6] : []).forEach(f => note(f, t0+0.81+hold+0.03, 0.95 + 0.25*(level-2), 0.55));
+}
 function winSound(level){
   if (st.snd === false) return;
   try {
     const ac = audio(); if (!ac) return;
-    const go = () => {
-      const t0 = ac.currentTime + 0.03, out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
-      const notes = level >= 2 ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568] : [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((f, i) => {
-        const at = t0 + 0.09*i, o = ac.createOscillator(), og = ac.createGain(), len = i === notes.length-1 ? 0.5 + 0.2*(level-1) : 0.16;
-        o.type = "triangle"; o.frequency.setValueAtTime(f, at);
-        og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(0.3, at+0.012); og.gain.exponentialRampToValueAtTime(0.0001, at+len);
-        o.connect(og); og.connect(out); o.start(at); o.stop(at+len+0.02);
-      });
-    };
+    const go = () => fanfareGraph(ac, ac.currentTime + 0.03, level);
     if (ac.state === "running") go(); else { const p = ac.resume(); if (p && p.then) p.then(go, () => {}); else go(); }
   } catch (e) {}
 }
+window.__fanfareGraph = fanfareGraph;
 let confettiRaf = 0;
 function confetti(level){
   if (reduced) return;
