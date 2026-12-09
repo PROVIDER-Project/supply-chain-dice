@@ -507,7 +507,7 @@ const MISSIONS = [
   {id:"tipp",  n:3,  t:t("Schätze dreimal in Folge das am stärksten betroffene Land richtig ein","Estimate the hardest-hit country correctly three times in a row"), f:() => st.best},
   {id:"dei",   n:1,  t:t("Finde ein Gut, das Deutschland mehr als 100 Mio. USD kostet, obwohl Deutschland nicht zu den großen direkten Abnehmern zählt","Find a good that costs Germany more than 100 m USD although Germany is not among the major direct buyers"), f:a => cnt(a, s => s.ct[DE] >= 100 && !s.deDirect && s.sc !== DE)},
   {id:"k4",    n:1,  t:t("Finde eine weltweite Kettenreaktion","Find a global chain reaction"), f:a => cnt(a, s => s.tier === 4)},
-  {id:"s50",   n:50, t:t("Entdecke 50 Güter","Discover 50 goods"), f:a => a.length}
+  {id:"s50",   n:50, t:t("Untersuche 50 Güter","Examine 50 goods"), f:a => a.length}
 ];
 const KEY = "glm-wuerfel-v1";
 let st = {seen:[], bet:0, streak:0, best:0, on:true};
@@ -537,7 +537,7 @@ function register(sc, tip){
   save();
   const a = seenSc(), newly = MISSIONS.filter(m => !before.has(m.id) && m.f(a) >= m.n);
   if (newly.length) toast(t("Aufgabe gelöst: ","Task complete: ")+newly[0].t+t(" (+5 Punkte)"," (+5 points)"));
-  else if (isNew && sc.tier >= 3) toast(TIERS[sc.tier].n+t(" entdeckt"," discovered"));
+  else if (isNew && sc.tier >= 3) toast(TIERS[sc.tier].n+t(" gefunden"," found"));
   renderGame();
   return {isNew, res};
 }
