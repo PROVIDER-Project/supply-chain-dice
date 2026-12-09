@@ -479,6 +479,7 @@ function show(sc, tip){
   cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n]));
   const g = register(sc, tip);
   renderOut(sc, g);
+  if (g.res && g.res.okC && g.res.okK) celebrate();
   const c = C[D.nc[sc.src]], de = C.findIndex(k => k.iso === "DEU");
   document.getElementById("dicehint").textContent = t("Wurf "+rollNo+" · nochmal würfeln für den nächsten Fall","Roll "+rollNo+" · roll again for the next case");
   const byC = C.map((k,i) => ({i, v:sc.ct[i], p:100*sc.ct[i]/Math.max(k.x,1)})).filter(o => o.v > 0).sort((a,b) => b.v-a.v).slice(0,5);
@@ -601,7 +602,7 @@ function renderGame(){
     '<details'+(el.querySelector("details[open]") ? ' open' : '')+'><summary>'+t('Aufgaben und Verlauf (','Tasks and history (')+done.size+t(' von ',' of ')+MISSIONS.length+t(' gelöst)',' complete)')+'</summary>'+
       open.slice(1).map(m => '<div class="mis"><span>'+esc(m.t)+'</span><span class="v">'+Math.min(m.f(a), m.n)+'/'+m.n+'</span></div>').join("")+
       '<label class="tog"><input type="checkbox" id="beton"'+(st.on ? ' checked' : '')+'> '+t('Vor dem Ergebnis einschätzen','Estimate before the result')+'</label>'+
-      '<label class="tog"><input type="checkbox" id="sndon"'+(st.snd !== false ? ' checked' : '')+'> '+t('Ton beim Würfeln','Sound when rolling')+'</label>'+
+      '<label class="tog"><input type="checkbox" id="sndon"'+(st.snd !== false ? ' checked' : '')+'> '+t('Ton','Sound')+'</label>'+
       '<h3>'+t('Untersucht nach Stufe','Examined by level')+'</h3>'+
       [4,3,2,1].map(tt => '<div class="tc"><span class="dot" style="background:'+TIERS[tt].c+'"></span><span>'+TIERS[tt].n+': '+cnt(a, s => s.tier === tt)+t(' von ',' of ')+cnt(D.scen, s => s.tier === tt)+'</span></div>').join("")+
       (best.length ? '<h3>'+t('Tiefste Kaskaden','Deepest cascades')+'</h3>'+best.map(s => '<button class="find" data-hs="'+s.hs+'"><span class="dot" style="background:'+TIERS[s.tier].c+'"></span><span>'+esc(s.name)+'</span><span class="v">'+nf0.format(s.depth*100)+PC+'</span></button>').join("") : '')+
@@ -717,6 +718,57 @@ const unlock = () => { try { const ac = audio(); if (!ac) return; if (ac.state !
   const s0 = ac.createBufferSource(); s0.buffer = ac.createBuffer(1, 1, ac.sampleRate); s0.connect(ac.destination); s0.start(0); } catch (e) {} };
 ["pointerdown","touchend","keydown"].forEach(ev => window.addEventListener(ev, unlock, {once:true, passive:true}));
 window.__diceGraph = diceGraph;
+// Beide Einschätzungen richtig: Konfetti fällt von oben, dazu ein kurzer aufsteigender Dreiklang (Ton abschaltbar).
+// Bei „Bewegung reduzieren“ entfällt das Konfetti.
+function winSound(){
+  if (st.snd === false) return;
+  try {
+    const ac = audio(); if (!ac) return;
+    const go = () => {
+      const t0 = ac.currentTime + 0.03, out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const at = t0 + 0.09*i, o = ac.createOscillator(), og = ac.createGain(), len = i === 3 ? 0.5 : 0.16;
+        o.type = "triangle"; o.frequency.setValueAtTime(f, at);
+        og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(0.3, at+0.012); og.gain.exponentialRampToValueAtTime(0.0001, at+len);
+        o.connect(og); og.connect(out); o.start(at); o.stop(at+len+0.02);
+      });
+    };
+    if (ac.state === "running") go(); else { const p = ac.resume(); if (p && p.then) p.then(go, () => {}); else go(); }
+  } catch (e) {}
+}
+let confettiRaf = 0;
+function confetti(){
+  if (reduced) return;
+  cancelAnimationFrame(confettiRaf);
+  document.querySelectorAll("canvas.confetti").forEach(c => c.remove());
+  const cv = document.createElement("canvas"), dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
+  cv.width = W*dpr; cv.height = H*dpr;
+  cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50";
+  document.body.appendChild(cv);
+  const cx = cv.getContext("2d"); cx.scale(dpr, dpr);
+  const COL = ["#0077B6","#2ec4b6","#e07a5f","#f4a261","#ffd166","#7b2cbf"];
+  const ps = d3.range(Math.round(Math.min(220, 90 + W/8))).map(() => ({
+    x: Math.random()*W, y: -20 - Math.random()*H*0.5, vy: 140 + Math.random()*180, vx: -40 + Math.random()*80,
+    w: 6 + Math.random()*6, h: 9 + Math.random()*8, a: Math.random()*6.28, va: -6 + Math.random()*12,
+    ph: Math.random()*6.28, c: COL[Math.floor(Math.random()*COL.length)] }));
+  const t0 = performance.now(), DUR = 3600; let last = t0;
+  (function frame(now){
+    const dt = Math.min(0.05, (now-last)/1000), el = now - t0; last = now;
+    cx.clearRect(0, 0, W, H);
+    cx.globalAlpha = el > DUR-600 ? Math.max(0, (DUR-el)/600) : 1;
+    let alive = false;
+    for (const q of ps){
+      q.vy += 220*dt; q.y += q.vy*dt; q.x += (q.vx + 40*Math.sin(q.ph + el/260))*dt; q.a += q.va*dt;
+      if (q.y < H+20) alive = true;
+      cx.save(); cx.translate(q.x, q.y); cx.rotate(q.a); cx.scale(1, Math.cos(q.a*1.3));
+      cx.fillStyle = q.c; cx.fillRect(-q.w/2, -q.h/2, q.w, q.h); cx.restore();
+    }
+    if (alive && el < DUR) confettiRaf = requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+function celebrate(){ winSound(); confetti(); }
+window.__celebrate = celebrate;
 function roll(){
   if (dice.disabled) return;
   const sc = nextScenario(), f = 1+Math.floor(Math.random()*6);
