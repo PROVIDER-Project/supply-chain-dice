@@ -171,7 +171,7 @@ aside h3{font-size:12.5px;color:var(--muted);font-weight:650;letter-spacing:0;ma
     </div>
   </div>
   <div class="dicewrap">
-    <button id="dice" aria-label="Würfeln: neues Szenario durchspielen" title="Würfeln">
+    <button id="dice" aria-label="Würfeln: neues Szenario simulieren" title="Würfeln">
       <div class="cube" id="cube"></div>
     </button>
     <div id="dicehint" aria-live="polite">Würfel drücken, um ein Szenario zu starten</div>
@@ -500,11 +500,11 @@ const MISSIONS = [
   {id:"k1",    n:1,  t:t("Finde eine Kettenreaktion","Find a chain reaction"), f:a => cnt(a, s => s.tier >= 3)},
   {id:"de",    n:1,  t:t("Finde ein Gut, dessen Ausfall Deutschland mehr als 100 Mio. USD kostet","Find a good whose shortfall costs Germany more than 100 m USD"), f:a => cnt(a, s => s.ct[DE] >= 100)},
   {id:"top",   n:3,  t:t("Finde drei Güter, bei denen weder China noch die USA am stärksten betroffen sind","Find three goods where neither China nor the USA is hit hardest"), f:a => cnt(a, s => s.top !== CN && s.top !== US)},
-  {id:"l10",   n:10, t:t("Entdecke Güter aus zehn verschiedenen Lieferländern","Discover goods from ten different supplier countries"), f:a => distinct(a, s => s.sc)},
+  {id:"l10",   n:10, t:t("Untersuche Güter aus zehn verschiedenen Lieferländern","Examine goods from ten different supplier countries"), f:a => distinct(a, s => s.sc)},
   {id:"gross", n:1,  t:t("Finde eine Störung mit mehr als "+usd(QT)+" Verlust weltweit","Find a disruption with more than "+usd(QT)+" of losses worldwide"), f:a => cnt(a, s => s.total > QT)},
   {id:"agrar", n:1,  t:t("Finde ein Agrar- oder Lebensmittelgut, das mindestens Kreise zieht","Find an agricultural or food product that at least ripples out"), f:a => cnt(a, s => s.agrar && s.tier >= 2)},
   {id:"k3",    n:3,  t:t("Finde Kettenreaktionen aus drei verschiedenen Lieferländern","Find chain reactions from three different supplier countries"), f:a => distinct(a.filter(s => s.tier >= 3), s => s.sc)},
-  {id:"tipp",  n:3,  t:t("Tippe dreimal in Folge das am stärksten betroffene Land richtig","Guess the hardest-hit country correctly three times in a row"), f:() => st.best},
+  {id:"tipp",  n:3,  t:t("Schätze dreimal in Folge das am stärksten betroffene Land richtig ein","Estimate the hardest-hit country correctly three times in a row"), f:() => st.best},
   {id:"dei",   n:1,  t:t("Finde ein Gut, das Deutschland mehr als 100 Mio. USD kostet, obwohl Deutschland nicht zu den großen direkten Abnehmern zählt","Find a good that costs Germany more than 100 m USD although Germany is not among the major direct buyers"), f:a => cnt(a, s => s.ct[DE] >= 100 && !s.deDirect && s.sc !== DE)},
   {id:"k4",    n:1,  t:t("Finde eine weltweite Kettenreaktion","Find a global chain reaction"), f:a => cnt(a, s => s.tier === 4)},
   {id:"s50",   n:50, t:t("Entdecke 50 Güter","Discover 50 goods"), f:a => a.length}
@@ -536,7 +536,7 @@ function register(sc, tip){
   if (isNew) st.seen.push(sc.hs);
   save();
   const a = seenSc(), newly = MISSIONS.filter(m => !before.has(m.id) && m.f(a) >= m.n);
-  if (newly.length) toast(t("Auftrag erfüllt: ","Mission complete: ")+newly[0].t+t(" (+5 Punkte)"," (+5 points)"));
+  if (newly.length) toast(t("Aufgabe gelöst: ","Task complete: ")+newly[0].t+t(" (+5 Punkte)"," (+5 points)"));
   else if (isNew && sc.tier >= 3) toast(TIERS[sc.tier].n+t(" entdeckt"," discovered"));
   renderGame();
   return {isNew, res};
@@ -548,21 +548,21 @@ function renderGame(){
   const el = document.getElementById("game");
   const m1 = open[0];
   el.innerHTML =
-    '<div class="gline"><b>'+a.length+'</b>'+t(' von ',' of ')+D.scen.length+t(' entdeckt',' discovered')+' · <b>'+points()+'</b>'+t(' Punkte',' points')+' · <b>'+st.streak+'</b>'+t(' Tipps in Folge',' correct in a row')+'</div>'+
+    '<div class="gline"><b>'+a.length+'</b>'+t(' von ',' of ')+D.scen.length+t(' untersucht',' examined')+' · <b>'+points()+'</b>'+t(' Punkte',' points')+' · <b>'+st.streak+'</b>'+t(' richtige Einschätzungen in Folge',' correct in a row')+'</div>'+
     '<div class="prog"><i style="width:'+(100*a.length/D.scen.length).toFixed(1)+'%"></i></div>'+
-    (m1 ? '<div class="mis1"><span><b>'+t('Auftrag:','Mission:')+'</b> '+esc(m1.t)+'</span><span class="v">'+Math.min(m1.f(a), m1.n)+'/'+m1.n+'</span></div>' : '<div class="mis1"><span>'+t('Alle Aufträge erfüllt.','All missions complete.')+'</span><span></span></div>')+
-    '<details'+(el.querySelector("details[open]") ? ' open' : '')+'><summary>'+t('Aufträge und Funde (','Missions and finds (')+done.size+t(' von ',' of ')+MISSIONS.length+t(' erfüllt)',' complete)')+'</summary>'+
+    (m1 ? '<div class="mis1"><span><b>'+t('Aufgabe:','Task:')+'</b> '+esc(m1.t)+'</span><span class="v">'+Math.min(m1.f(a), m1.n)+'/'+m1.n+'</span></div>' : '<div class="mis1"><span>'+t('Alle Aufgaben gelöst.','All tasks complete.')+'</span><span></span></div>')+
+    '<details'+(el.querySelector("details[open]") ? ' open' : '')+'><summary>'+t('Aufgaben und Verlauf (','Tasks and history (')+done.size+t(' von ',' of ')+MISSIONS.length+t(' gelöst)',' complete)')+'</summary>'+
       open.slice(1).map(m => '<div class="mis"><span>'+esc(m.t)+'</span><span class="v">'+Math.min(m.f(a), m.n)+'/'+m.n+'</span></div>').join("")+
-      '<label class="tog"><input type="checkbox" id="beton"'+(st.on ? ' checked' : '')+'> '+t('Vor der Auflösung tippen','Guess before the reveal')+'</label>'+
-      '<h3>'+t('Entdeckt nach Stufe','Discovered by level')+'</h3>'+
+      '<label class="tog"><input type="checkbox" id="beton"'+(st.on ? ' checked' : '')+'> '+t('Vor dem Ergebnis einschätzen','Estimate before the result')+'</label>'+
+      '<h3>'+t('Untersucht nach Stufe','Examined by level')+'</h3>'+
       [4,3,2,1].map(tt => '<div class="tc"><span class="dot" style="background:'+TIERS[tt].c+'"></span><span>'+TIERS[tt].n+': '+cnt(a, s => s.tier === tt)+t(' von ',' of ')+cnt(D.scen, s => s.tier === tt)+'</span></div>').join("")+
       (best.length ? '<h3>'+t('Tiefste Kaskaden','Deepest cascades')+'</h3>'+best.map(s => '<button class="find" data-hs="'+s.hs+'"><span class="dot" style="background:'+TIERS[s.tier].c+'"></span><span>'+esc(s.name)+'</span><span class="v">'+nf0.format(s.depth*100)+PC+'</span></button>').join("") : '')+
-      '<p style="margin:10px 0 0"><button class="btn" id="reset">'+t('Spielstand löschen','Reset progress')+'</button></p>'+
+      '<p style="margin:10px 0 0"><button class="btn" id="reset">'+t('Verlauf löschen','Clear history')+'</button></p>'+
     '</details>';
   document.getElementById("beton").onchange = e => { st.on = e.target.checked; save(); };
   el.querySelectorAll(".find").forEach(b => b.onclick = () => { if (!dice.disabled) show(byHs.get(b.dataset.hs)); });
   document.getElementById("reset").onclick = () => {
-    if (!confirm(t("Spielstand mit allen entdeckten Gütern und Punkten löschen?","Delete your progress with all discovered goods and points?"))) return;
+    if (!confirm(t("Verlauf mit allen untersuchten Gütern und Punkten löschen?","Delete the history with all examined goods and points?"))) return;
     st = {seen:[], bet:0, streak:0, best:0, on:st.on}; save(); bag = []; renderGame();
   };
 }
@@ -579,14 +579,14 @@ function renderOut(sc, g){   // Ergebniszeile unter dem Würfel
   bar.innerHTML = '<div class="in">'+caseHtml(sc)+'<div class="out"><span class="chip" style="background:'+tier.c+'">'+tier.n+'</span>'+
     '<span>'+nf0.format(sc.depth*100)+PC+t(' des Verlusts entstehen erst ab Stufe 2.',' of the loss arises only from tier 2 onwards.')+'</span>'+
     (g.isNew ? '<span class="chip new">'+t('neu entdeckt, +','newly discovered, +')+tier.p+'</span>' : '')+'</div>'+
-    (g.res ? '<div class="out" style="margin-top:6px"><span>'+(g.res.okC ? t('Land richtig getippt','Country guessed correctly') : t('Land falsch getippt, am stärksten betroffen: ','Wrong country, hardest hit: ')+C[sc.top].flag+' '+esc(C[sc.top].name))+'. '+
+    (g.res ? '<div class="out" style="margin-top:6px"><span>'+(g.res.okC ? t('Land richtig eingeschätzt','Country estimated correctly') : t('Land falsch eingeschätzt, am stärksten betroffen: ','Wrong country, hardest hit: ')+C[sc.top].flag+' '+esc(C[sc.top].name))+'. '+
       (g.res.okK ? t('Kettenreaktion richtig eingeschätzt','Chain reaction judged correctly') : t('Kettenreaktion falsch eingeschätzt','Chain reaction judged wrongly'))+'. <b>+'+g.res.pts+t(' Punkte',' points')+'</b></span></div>' : '')+'</div>';
 }
 
 function ask(sc){
   stop(); cur = sc; cur.map = new Map(sc.nodes.map(n => [n[0], n])); betOpen = true; T = 0; draw();
   const c = C[sc.sc], tip = {c:null, k:null};
-  document.getElementById("dicehint").textContent = t("Wurf "+rollNo+": erst tippen, dann auflösen","Roll "+rollNo+": guess first, then reveal");
+  document.getElementById("dicehint").textContent = t("Wurf "+rollNo+": erst einschätzen, dann Ergebnis zeigen","Roll "+rollNo+": estimate first, then show the result");
   const order = d3.range(C.length).filter(i => sc.ct[i] > 0 && i !== ROWI).sort((x, y) => sc.ct[y] - sc.ct[x]);
   const extra = order[3 + Math.floor(Math.random()*Math.max(1, Math.min(6, order.length-3)))];
   const opts = d3.shuffle([order[0], order[1], order[2], extra].filter(i => i !== undefined));
@@ -597,7 +597,7 @@ function ask(sc){
     '<div class="opts" data-q="c">'+opts.map(i => '<button class="btn" data-v="'+i+'">'+C[i].flag+' '+esc(C[i].name)+'</button>').join("")+'</div>'+
     '<p class="q">'+t('Wird daraus eine Kettenreaktion?','Will this become a chain reaction?')+'<small>'+t('gilt für jedes fünfte Gut, 1 Punkt','true for one good in five, 1 point')+'</small></p>'+
     '<div class="opts" data-q="k"><button class="btn" data-v="1">'+t('Ja','Yes')+'</button><button class="btn" data-v="0">'+t('Nein','No')+'</button></div>'+
-    '<div class="go"><button class="btn pri" id="reveal" disabled>'+t('Auflösen','Reveal')+'</button><button class="btn" id="skip">'+t('Ohne Tipp auflösen','Reveal without guessing')+'</button></div></div>';
+    '<div class="go"><button class="btn pri" id="reveal" disabled>'+t('Ergebnis zeigen','Show result')+'</button><button class="btn" id="skip">'+t('Ohne Einschätzung zeigen','Show without estimate')+'</button></div></div>';
   bar.querySelectorAll(".opts .btn").forEach(b => b.onclick = () => {
     const qk = b.parentNode.dataset.q;
     b.parentNode.querySelectorAll(".btn").forEach(x => x.classList.toggle("sel", x === b));
@@ -608,7 +608,7 @@ function ask(sc){
   document.getElementById("skip").onclick = () => show(sc);
   const el = document.getElementById("panel");
   el.innerHTML = '<div class="hs">'+t('Wurf ','Roll ')+rollNo+' · HS '+esc(sc.hs)+' · '+esc(S[D.ns[sc.src]].name)+'</div><h2>'+esc(sc.name)+'</h2>'+leadHtml(sc)+
-    '<p class="empty" style="margin-top:12px">'+t('Der markierte Punkt im Graphen ist das Lieferland. Die Auswertung erscheint hier nach der Auflösung.','The highlighted dot in the graph is the supplier country. The analysis appears here after the reveal.')+'</p>';
+    '<p class="empty" style="margin-top:12px">'+t('Der markierte Punkt im Graphen ist das Lieferland. Die Auswertung erscheint hier mit dem Ergebnis.','The highlighted dot in the graph is the supplier country. The analysis appears here with the result.')+'</p>';
 }
 
 // ---------- Würfel ----------
@@ -679,14 +679,14 @@ cv.addEventListener("pointerleave", () => { hoverNode = -1; tip.style.display = 
 document.getElementById("panel").innerHTML = EN ?
   '<h2>How it works</h2>'+
   '<p class="empty">The graph shows '+C.length+' economies with '+S.length+' industries each. Every dot is an industry in a country, the colour indicates the industry group, and the lines mark the strongest supply links between countries.</p>'+
-  '<p class="empty">Pressing the dice picks one of '+D.scen.length+' traded goods at random. The page then plays through what happens when the main supplier country delivers only half: first at the direct buyers, then at their customers.</p>'+
-  '<p class="empty">Each roll is rated by how far the disruption reaches beyond the direct buyers, from “Stays local” to “Global chain reaction”. Discovered goods, points and missions are stored in this browser.</p>'+
+  '<p class="empty">Pressing the dice picks one of '+D.scen.length+' traded goods at random. The page then simulates what happens when the main supplier country delivers only half: first at the direct buyers, then at their customers.</p>'+
+  '<p class="empty">Each roll is rated by how far the disruption reaches beyond the direct buyers, from “Stays local” to “Global chain reaction”. Examined goods, points and tasks are stored in this browser.</p>'+
   '<p class="empty">Zoom with the mouse wheel or two fingers, drag to pan. The view never moves on its own.</p>'
 :
   '<h2>So funktioniert es</h2>'+
   '<p class="empty">Der Graph zeigt '+C.length+' Volkswirtschaften mit je '+S.length+' Branchen. Jeder Punkt ist eine Branche in einem Land, die Farbe steht für die Branchengruppe, die Linien für die stärksten Lieferbeziehungen zwischen den Ländern.</p>'+
-  '<p class="empty">Ein Druck auf den Würfel wählt zufällig eines von '+D.scen.length+' Handelsgütern. Die Seite spielt dann durch, was geschieht, wenn das wichtigste Lieferland nur noch die Hälfte liefert: erst bei den direkten Abnehmern, dann bei deren Kunden.</p>'+
-  '<p class="empty">Jeder Wurf wird danach eingestuft, wie weit die Störung über die direkten Abnehmer hinausreicht: von „Bleibt lokal“ bis „Weltweite Kettenreaktion“. Entdeckte Güter, Punkte und Aufträge bleiben in diesem Browser gespeichert.</p>'+
+  '<p class="empty">Ein Druck auf den Würfel wählt zufällig eines von '+D.scen.length+' Handelsgütern. Die Seite simuliert dann, was geschieht, wenn das wichtigste Lieferland nur noch die Hälfte liefert: erst bei den direkten Abnehmern, dann bei deren Kunden.</p>'+
+  '<p class="empty">Jeder Wurf wird danach eingestuft, wie weit die Störung über die direkten Abnehmer hinausreicht: von „Bleibt lokal“ bis „Weltweite Kettenreaktion“. Untersuchte Güter, Punkte und Aufgaben bleiben in diesem Browser gespeichert.</p>'+
   '<p class="empty">Zoomen mit Mausrad oder Fingern, verschieben durch Ziehen. Die Ansicht bewegt sich nie von selbst.</p>';
 document.querySelector("#foot .src").textContent = t("PROVIDER · Modellrechnung auf OECD ICIO 2025 (Jahr 2022) und CEPII BACI HS07 (Licence Ouverte 2.0) · obere Schranke, nicht validiert, keine Prognose","PROVIDER · model calculation on OECD ICIO 2025 (year 2022) and CEPII BACI HS07 (Licence Ouverte 2.0) · upper bound, not validated, not a forecast");
 document.querySelector("#foot .fund").textContent = t("Gefördert vom BMFTR, Förderkennzeichen 13N17701","Funded by the BMFTR, grant number 13N17701");
@@ -697,7 +697,7 @@ if (EN){
   document.title = "Supply Chain Dice · GLM";
   document.querySelector(".brand h1").textContent = "Supply Chain Dice";
   document.querySelector(".brand p").textContent = "What happens when the main supplier of a traded good fails? Research demonstrator, model calculation.";
-  dice.setAttribute("aria-label", "Roll the dice: play through a new scenario"); dice.title = "Roll";
+  dice.setAttribute("aria-label", "Roll the dice: simulate a new scenario"); dice.title = "Roll";
   document.getElementById("dicehint").textContent = "Press the dice to start a scenario";
   document.getElementById("zin").setAttribute("aria-label", "Zoom in");
   document.getElementById("zout").setAttribute("aria-label", "Zoom out");
