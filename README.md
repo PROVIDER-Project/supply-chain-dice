@@ -19,9 +19,9 @@ simple propagation model. They are not forecasts and must not be cited.
   main supplier holding at least 25 % of it.
 - Each scenario removes half of the exports of that good from its main supplier.
 - The graph shows all countries and industries at once, zoomable, without
-  automatic camera moves. A world map with light blue oceans lies behind it. The
-  map is warped to follow the country discs, because the discs are pushed apart
-  where economies are close together (Europe), so it is not a true projection. The disruption unfolds in three tiers.
+  automatic camera moves. A world map (Mercator) with light blue oceans lies behind it.
+  Where economies are close together (Europe), the discs are pushed apart; a
+  thin line then connects a disc with its actual location.
 - Exploration aids: an estimate of the hardest-hit country before the result
   is shown, levels by cascade depth, a record of the cases already seen and a
   set of tasks. Progress is stored in the browser only (`localStorage`, key
