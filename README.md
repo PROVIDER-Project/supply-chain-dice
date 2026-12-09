@@ -1,9 +1,10 @@
 # Supply Chain Dice
 
-A small browser game on global supply chains. Roll the dice, get a traded good
-and its main supplier country, guess which country is hit hardest when half of
-those exports are lost, and watch the disruption spread through a graph of
-81 economies and 50 industries.
+An interactive simulation of cascade effects in global supply chains, based on
+macroeconomic data. A roll of the dice picks a traded good and its main supplier
+country. The simulation then shows what happens when half of those exports are
+lost and how the disruption spreads through a graph of 81 economies and 50
+industries.
 
 Built in the BMFTR joint research project [PROVIDER](https://projekt-provider.de/)
 on top of the GLM (Globale Lieferketten-Matrix), a product-level input-output
@@ -18,11 +19,11 @@ simple propagation model. They are not forecasts and must not be cited.
   main supplier holding at least 25 % of it.
 - Each scenario removes half of the exports of that good from its main supplier.
 - The graph shows all countries and industries at once, zoomable, without
-  automatic camera moves. The disruption is played in three tiers.
-- Game layer: a guess before the reveal, rarity levels by cascade depth, an
-  album of collected cases and a set of tasks. Progress is stored in the
-  browser only (`localStorage`, key `glm-wuerfel-v1`). No tracking, no cookies,
-  no external requests.
+  automatic camera moves. The disruption unfolds in three tiers.
+- Exploration aids: an estimate of the hardest-hit country before the result
+  is shown, levels by cascade depth, a record of the cases already seen and a
+  set of tasks. Progress is stored in the browser only (`localStorage`, key
+  `glm-wuerfel-v1`). No tracking, no cookies, no external requests.
 - Interface in English and German (`?lang=de`, `?lang=en`). A single case can
   be linked with `#hs=<HS6 code>`, for example `#hs=120100`.
 
